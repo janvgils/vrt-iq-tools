@@ -38,7 +38,6 @@
 #include <boost/circular_buffer.hpp>
 #include <boost/algorithm/string.hpp>
 
-
 // VRT tools functions
 #include "vrt-tools.h"
 
@@ -54,82 +53,98 @@ void sig_int_handler(int)
 
 // IIO
 
-#define IIO_ENSURE(expr) { \
-    if (!(expr)) { \
-        (void) fprintf(stderr, "assertion failed (%s:%d)\n", __FILE__, __LINE__); \
-        (void) abort(); \
-    } \
-}
+#define IIO_ENSURE(expr)                                                                                               \
+    {                                                                                                                  \
+        if (!(expr)) {                                                                                                 \
+            (void)fprintf(stderr, "assertion failed (%s:%d)\n", __FILE__, __LINE__);                                   \
+            (void)abort();                                                                                             \
+        }                                                                                                              \
+    }
 
-#define BLOCK_SIZE (4*VRT_SAMPLES_PER_PACKET)
+#define BLOCK_SIZE (4 * VRT_SAMPLES_PER_PACKET)
 
 /* RX is input, TX is output */
 enum iodev { RX, TX };
 
 /* common RX and TX streaming params */
 struct stream_cfg {
-    long long bw_hz; // Analog banwidth in Hz
-    long long fs_hz; // Baseband sample rate in Hz
-    long long lo_hz; // Local oscillator frequency in Hz
-    uint8_t gain;// Gain
-    const char* rfport; // Port name
+    long long bw_hz;     // Analog banwidth in Hz
+    long long fs_hz;     // Baseband sample rate in Hz
+    long long lo_hz;     // Local oscillator frequency in Hz
+    uint8_t gain;        // Gain
+    const char *rfport;  // Port name
 };
 
 /* static scratch mem for strings */
 static char tmpstr[64];
 
 /* IIO structs required for streaming */
-static struct iio_context *ctx   = NULL;
-static struct iio_buffer  *rxbuf = NULL;
+static struct iio_context *ctx  = NULL;
+static struct iio_buffer *rxbuf = NULL;
 
-static struct iio_channel *rx_i[2] = { NULL };
-static struct iio_channel *rx_q[2] = { NULL };
-
+static struct iio_channel *rx_i[2] = {NULL};
+static struct iio_channel *rx_q[2] = {NULL};
 
 /* cleanup and exit */
 static void shutdown(void)
 {
     printf("* Destroying buffers\n");
-    if (rxbuf) { iio_buffer_destroy(rxbuf); }
+    if (rxbuf) {
+        iio_buffer_destroy(rxbuf);
+    }
 
     printf("* Disabling streaming channels\n");
-    if (rx_i[0]) { iio_channel_disable(rx_i[0]); }
-    if (rx_q[0]) { iio_channel_disable(rx_q[0]); }
-    if (rx_i[1]) { iio_channel_disable(rx_i[1]); }
-    if (rx_q[1]) { iio_channel_disable(rx_q[1]); }
+    if (rx_i[0]) {
+        iio_channel_disable(rx_i[0]);
+    }
+    if (rx_q[0]) {
+        iio_channel_disable(rx_q[0]);
+    }
+    if (rx_i[1]) {
+        iio_channel_disable(rx_i[1]);
+    }
+    if (rx_q[1]) {
+        iio_channel_disable(rx_q[1]);
+    }
 
     printf("* Destroying context\n");
-    if (ctx) { iio_context_destroy(ctx); }
+    if (ctx) {
+        iio_context_destroy(ctx);
+    }
 }
 
 /* check return value of attr_write function */
-static void errchk(int v, const char* what) {
-     if (v < 0) { fprintf(stderr, "Error %d writing to channel \"%s\"\nvalue may not be supported.\n", v, what); shutdown(); }
+static void errchk(int v, const char *what)
+{
+    if (v < 0) {
+        fprintf(stderr, "Error %d writing to channel \"%s\"\nvalue may not be supported.\n", v, what);
+        shutdown();
+    }
 }
 
 /* write attribute: long long int */
-static void wr_ch_lli(struct iio_channel *chn, const char* what, long long val)
+static void wr_ch_lli(struct iio_channel *chn, const char *what, long long val)
 {
-   errchk(iio_channel_attr_write_longlong(chn, what, val), what);
+    errchk(iio_channel_attr_write_longlong(chn, what, val), what);
 }
 
 /* write attribute: string */
-static void wr_ch_str(struct iio_channel *chn, const char* what, const char* str)
+static void wr_ch_str(struct iio_channel *chn, const char *what, const char *str)
 {
     errchk(iio_channel_attr_write(chn, what, str), what);
 }
 
 /* helper function generating channel names */
-static char* get_ch_name(const char* type, int id)
+static char *get_ch_name(const char *type, int id)
 {
     snprintf(tmpstr, sizeof(tmpstr), "%s%d", type, id);
     return tmpstr;
 }
 
 /* returns ad9361 phy device */
-static struct iio_device* get_ad9361_phy(void)
+static struct iio_device *get_ad9361_phy(void)
 {
-    struct iio_device *dev =  iio_context_find_device(ctx, "ad9361-phy");
+    struct iio_device *dev = iio_context_find_device(ctx, "ad9361-phy");
     IIO_ENSURE(dev && "No ad9361-phy found");
     return dev;
 }
@@ -138,9 +153,15 @@ static struct iio_device* get_ad9361_phy(void)
 static bool get_ad9361_stream_dev(enum iodev d, struct iio_device **dev)
 {
     switch (d) {
-    case TX: *dev = iio_context_find_device(ctx, "cf-ad9361-dds-core-lpc"); return *dev != NULL;
-    case RX: *dev = iio_context_find_device(ctx, "cf-ad9361-lpc");  return *dev != NULL;
-    default: IIO_ENSURE(0); return false;
+    case TX:
+        *dev = iio_context_find_device(ctx, "cf-ad9361-dds-core-lpc");
+        return *dev != NULL;
+    case RX:
+        *dev = iio_context_find_device(ctx, "cf-ad9361-lpc");
+        return *dev != NULL;
+    default:
+        IIO_ENSURE(0);
+        return false;
     }
 }
 
@@ -157,9 +178,15 @@ static bool get_ad9361_stream_ch(enum iodev d, struct iio_device *dev, int chid,
 static bool get_phy_chan(enum iodev d, int chid, struct iio_channel **chn)
 {
     switch (d) {
-    case RX: *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("voltage", chid), false); return *chn != NULL;
-    case TX: *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("voltage", chid), true);  return *chn != NULL;
-    default: IIO_ENSURE(0); return false;
+    case RX:
+        *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("voltage", chid), false);
+        return *chn != NULL;
+    case TX:
+        *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("voltage", chid), true);
+        return *chn != NULL;
+    default:
+        IIO_ENSURE(0);
+        return false;
     }
 }
 
@@ -167,10 +194,16 @@ static bool get_phy_chan(enum iodev d, int chid, struct iio_channel **chn)
 static bool get_lo_chan(enum iodev d, struct iio_channel **chn)
 {
     switch (d) {
-     // LO chan is always output, i.e. true
-    case RX: *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("altvoltage", 0), true); return *chn != NULL;
-    case TX: *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("altvoltage", 1), true); return *chn != NULL;
-    default: IIO_ENSURE(0); return false;
+        // LO chan is always output, i.e. true
+    case RX:
+        *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("altvoltage", 0), true);
+        return *chn != NULL;
+    case TX:
+        *chn = iio_device_find_channel(get_ad9361_phy(), get_ch_name("altvoltage", 1), true);
+        return *chn != NULL;
+    default:
+        IIO_ENSURE(0);
+        return false;
     }
 }
 
@@ -182,10 +215,12 @@ bool cfg_ad9361_streaming_ch(struct stream_cfg *cfg, enum iodev type, int chid)
 
     // Configure phy and lo channels
     printf("* Acquiring AD9361 phy channel %d\n", chid);
-    if (!get_phy_chan(type, chid, &chn)) {  return false; }
+    if (!get_phy_chan(type, chid, &chn)) {
+        return false;
+    }
 
-    wr_ch_str(chn, "rf_port_select",     cfg->rfport);
-    wr_ch_lli(chn, "rf_bandwidth",       cfg->bw_hz);
+    wr_ch_str(chn, "rf_port_select", cfg->rfport);
+    wr_ch_lli(chn, "rf_bandwidth", cfg->bw_hz);
     wr_ch_lli(chn, "sampling_frequency", cfg->fs_hz);
     wr_ch_str(chn, "gain_control_mode", "manual");
     wr_ch_lli(chn, "sampling_frequency", cfg->fs_hz);
@@ -193,13 +228,15 @@ bool cfg_ad9361_streaming_ch(struct stream_cfg *cfg, enum iodev type, int chid)
 
     // Configure LO channel
     printf("* Acquiring AD9361 %s lo channel\n", type == TX ? "TX" : "RX");
-    if (!get_lo_chan(type, &chn)) { return false; }
+    if (!get_lo_chan(type, &chn)) {
+        return false;
+    }
     wr_ch_lli(chn, "frequency", cfg->lo_hz);
 
     return true;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string file, type, ant_list, ref, channel_list, gain_list, merge_address;
@@ -262,7 +299,7 @@ int main(int argc, char* argv[])
     bool bw_summary             = vm.count("progress") > 0;
     bool stats                  = vm.count("stats") > 0;
     bool null                   = vm.count("null") > 0;
-    bool continue_on_bad_packet = vm.count("continue") > 0; 
+    bool continue_on_bad_packet = vm.count("continue") > 0;
     bool enable_temp            = vm.count("temp") > 0;
     bool int_second             = vm.count("int-second");
 
@@ -276,7 +313,7 @@ int main(int argc, char* argv[])
 
     /* VRT init */
     vrt_init_data_packet(&p);
-    
+
     // Only 1 channel
     p.fields.stream_id = 1;
 
@@ -293,7 +330,7 @@ int main(int argc, char* argv[])
             gains.push_back(std::stoi(gain_strings[ch]));
         }
     }
-    
+
     // ZMQ
     void *zmq_server;
     void *zmq_control;
@@ -303,21 +340,21 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
-    void *context = zmq_ctx_new();
+    void *context   = zmq_ctx_new();
     void *responder = zmq_socket(context, ZMQ_PUB);
-    int rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    int rc          = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     std::string connect_string = "tcp://*:" + std::to_string(main_port);
-    rc = zmq_bind(responder, connect_string.c_str());
-    assert (rc == 0);
+    rc                         = zmq_bind(responder, connect_string.c_str());
+    assert(rc == 0);
     zmq_server = responder;
 
     responder = zmq_socket(context, ZMQ_SUB);
-    rc = zmq_bind(responder, "tcp://*:50300");
-    assert (rc == 0);
+    rc        = zmq_bind(responder, "tcp://*:50300");
+    assert(rc == 0);
     zmq_control = responder;
     zmq_setsockopt(zmq_control, ZMQ_SUBSCRIBE, "", 0);
 
@@ -325,7 +362,7 @@ int main(int argc, char* argv[])
     void *merge_zmq = zmq_socket(context, ZMQ_SUB);
     if (merge) {
         connect_string = "tcp://" + merge_address + ":" + std::to_string(merge_port);
-        rc = zmq_connect(merge_zmq, connect_string.c_str());
+        rc             = zmq_connect(merge_zmq, connect_string.c_str());
         assert(rc == 0);
         zmq_setsockopt(merge_zmq, ZMQ_SUBSCRIBE, "", 0);
     }
@@ -333,12 +370,12 @@ int main(int argc, char* argv[])
     // detect which channels to use
     for (size_t ch = 0; ch < channel_strings.size(); ch++) {
         size_t chan = std::stoi(channel_strings[ch]);
-        if (chan >= 2) { // max 2 channels
+        if (chan >= 2) {  // max 2 channels
             throw std::runtime_error("Invalid channel(s) specified.");
         } else
             channel_nums.push_back(std::stoi(channel_strings[ch]));
     }
-    
+
     // INIT IIO
 
     uint32_t sample_rate = rate;
@@ -362,19 +399,18 @@ int main(int argc, char* argv[])
         bandwidth = bw;
     else
         bandwidth = 0.85 * rate;
-  
+
     printf("* Acquiring IIO context\n");
-    
+
     IIO_ENSURE((ctx = iio_create_context_from_uri(uri.c_str())) && "No context");
     IIO_ENSURE(iio_context_get_devices_count(ctx) > 0 && "No devices");
-
 
     printf("* Acquiring AD9361 streaming devices\n");
     IIO_ENSURE(get_ad9361_stream_dev(RX, &rx) && "No rx dev found");
 
     printf("* Configuring AD9361 for streaming\n");
 
-    ad9361_set_bb_rate(get_ad9361_phy(),(unsigned long)sample_rate);
+    ad9361_set_bb_rate(get_ad9361_phy(), (unsigned long)sample_rate);
 
     for (size_t ch = 0; ch < channel_nums.size(); ch++) {
 
@@ -389,20 +425,20 @@ int main(int argc, char* argv[])
         rxcfg.fs_hz  = (uint64_t)sample_rate;
         rxcfg.lo_hz  = (uint64_t)freq;
         rxcfg.gain   = (uint8_t)gain;
-        rxcfg.rfport = "A_BALANCED"; // port A (locked on Pluto)
-  
+        rxcfg.rfport = "A_BALANCED";  // port A (locked on Pluto)
+
         IIO_ENSURE(cfg_ad9361_streaming_ch(&rxcfg, RX, channel) && "RX port not found");
 
         printf("* Initializing AD9361 IIO streaming channels\n");
-        IIO_ENSURE(get_ad9361_stream_ch(RX, rx, 2*channel, &rx_i[ch]) && "RX chan i not found");
-        IIO_ENSURE(get_ad9361_stream_ch(RX, rx, 2*channel+1, &rx_q[ch]) && "RX chan q not found");
+        IIO_ENSURE(get_ad9361_stream_ch(RX, rx, 2 * channel, &rx_i[ch]) && "RX chan i not found");
+        IIO_ENSURE(get_ad9361_stream_ch(RX, rx, 2 * channel + 1, &rx_q[ch]) && "RX chan q not found");
     }
-   
+
     printf("* Enabling IIO streaming channels\n");
     for (size_t ch = 0; ch < channel_nums.size(); ch++) {
         iio_channel_enable(rx_i[ch]);
         iio_channel_enable(rx_q[ch]);
-    }   
+    }
 
     printf("* Creating non-cyclic IIO buffers\n");
     rxbuf = iio_device_create_buffer(rx, BLOCK_SIZE, false);
@@ -421,7 +457,8 @@ int main(int argc, char* argv[])
     // }
 
     time_now = vrt_time_now();
-    std::cout << boost::format("PC Clock time: %.9f seconds\n") % ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);
+    std::cout << boost::format("PC Clock time: %.9f seconds\n") %
+                     ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);
 
     // RX
 
@@ -429,24 +466,24 @@ int main(int argc, char* argv[])
         std::signal(SIGINT, &sig_int_handler);
         std::cout << "Press Ctrl + C to stop streaming..." << std::endl;
     }
-    
+
     unsigned long long num_requested_samples = total_num_samps;
 
     uint32_t buffer[VRT_DATA_PACKET_SIZE];
 
-    if (total_time > 0)  
+    if (total_time > 0)
         num_requested_samples = total_time * rate;
 
     // Run this loop until either time expired (if a duration was given), until
     // the requested number of samples were collected (if such a number was
     // given), or until Ctrl-C was pressed.
 
-    uint64_t frame_count = 0;
+    uint64_t frame_count   = 0;
     uint64_t sys_timestamp = 0;
 
     // Create a circular buffer with a capacity for 4 * IIO buffer (*2 for IQ and *2 for 2 channels)
 
-    const ssize_t cb_size = 4*BLOCK_SIZE*2*2;
+    const ssize_t cb_size = 4 * BLOCK_SIZE * 2 * 2;
 
     typedef boost::circular_buffer<int16_t> iq_cb;
     std::vector<iq_cb> per_channel_cb;
@@ -458,33 +495,33 @@ int main(int argc, char* argv[])
     bool first_frame = true;
     size_t num_rx_samps;
 
-    int16_t bodydata[2][VRT_SAMPLES_PER_PACKET*2];
+    int16_t bodydata[2][VRT_SAMPLES_PER_PACKET * 2];
 
     const struct iio_block *rxblock;
 
-    int64_t time_per_block = (1e12*VRT_SAMPLES_PER_PACKET)/sample_rate;
-    
+    int64_t time_per_block = (1e12 * VRT_SAMPLES_PER_PACKET) / sample_rate;
+
     if (int_second) {
-        time_now = vrt_time_now();
+        time_now                    = vrt_time_now();
         struct vrt_time_ps new_time = vrt_time_now();
-        while (time_now.seconds==new_time.seconds)
+        while (time_now.seconds == new_time.seconds)
             new_time = vrt_time_now();
     }
-    
+
     // flush merge queue
     if (merge)
-        while ( zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK) > 0 ) { }
+        while (zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK) > 0) {
+        }
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
 
     // Track time and samps between updating the BW summary
     auto last_update                     = start_time;
-    auto last_context                    = start_time - std::chrono::milliseconds(2*VRT_CONTEXT_INTERVAL);
+    auto last_context                    = start_time - std::chrono::milliseconds(2 * VRT_CONTEXT_INTERVAL);
     unsigned long long last_update_samps = 0;
 
-    while (not stop_signal_called 
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
 
         ssize_t nbytes_rx;
         int16_t *p_dat, *p_end;
@@ -496,34 +533,34 @@ int main(int argc, char* argv[])
 
         // Refill RX buffer
         nbytes_rx = iio_buffer_refill(rxbuf);
-        if (nbytes_rx < 0) { printf("Error refilling buf %d\n",(int) nbytes_rx); shutdown(); }
+        if (nbytes_rx < 0) {
+            printf("Error refilling buf %d\n", (int)nbytes_rx);
+            shutdown();
+        }
 
         num_rx_samps = 0;
 
         /* READ: Get pointers to RX buf and read IQ from RX buf port 0 */
         p_inc = iio_buffer_step(rxbuf);
-        p_end = (int16_t*)iio_buffer_end(rxbuf);
+        p_end = (int16_t *)iio_buffer_end(rxbuf);
 
         for (size_t ch = 0; ch < channel_nums.size(); ch++) {
             size_t channel = channel_nums[ch];
 
-            for (p_dat = (int16_t*)iio_buffer_first(rxbuf, rx_i[ch]); p_dat < p_end;
-                 p_dat += p_inc / sizeof(*p_dat)) {
-                const int16_t i = ((int16_t*)p_dat)[0]; // Real (I)
-                const int16_t q = ((int16_t*)p_dat)[1]; // Imag (Q)
+            for (p_dat = (int16_t *)iio_buffer_first(rxbuf, rx_i[ch]); p_dat < p_end; p_dat += p_inc / sizeof(*p_dat)) {
+                const int16_t i = ((int16_t *)p_dat)[0];  // Real (I)
+                const int16_t q = ((int16_t *)p_dat)[1];  // Imag (Q)
 
-                per_channel_cb[ch].push_back( (int16_t)(i) );
-                per_channel_cb[ch].push_back( (int16_t)(q) );
+                per_channel_cb[ch].push_back((int16_t)(i));
+                per_channel_cb[ch].push_back((int16_t)(q));
             }
         }
 
         num_rx_samps = nbytes_rx / p_inc;
 
         if (first_frame) {
-            std::cout << boost::format(
-                             "First frame: %u samples, %u full secs, %.09f frac secs")
-                             % (num_rx_samps) % (time_now.seconds)
-                             % ((double)time_now.frac_ps/1e12)
+            std::cout << boost::format("First frame: %u samples, %u full secs, %.09f frac secs") % (num_rx_samps) %
+                             (time_now.seconds) % ((double)time_now.frac_ps / 1e12)
                       << std::endl;
             first_frame = false;
             last_update = now;
@@ -544,7 +581,7 @@ int main(int argc, char* argv[])
             vrt_init_context_packet(&pc);
 
             // Use host time, not very accurate
-            pc.fields.integer_seconds_timestamp = time_now.seconds;
+            pc.fields.integer_seconds_timestamp    = time_now.seconds;
             pc.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
             for (size_t ch = 0; ch < channel_nums.size(); ch++) {
@@ -554,85 +591,81 @@ int main(int argc, char* argv[])
 
                 if (enable_temp) {
                     double temp;
-                    iio_channel_attr_read_double(
-                        iio_device_find_channel( get_ad9361_phy(), get_ch_name("temp", 0), RX ),
-                        "input",
-                        &temp );
+                    iio_channel_attr_read_double(iio_device_find_channel(get_ad9361_phy(), get_ch_name("temp", 0), RX),
+                                                 "input", &temp);
                     pc.if_context.has.temperature = true;
-                    pc.if_context.temperature = (float)temp/1000;
+                    pc.if_context.temperature     = (float)temp / 1000;
                 }
 
                 if (context_changed)
                     pc.if_context.context_field_change_indicator = true;
                 else
                     pc.if_context.context_field_change_indicator = false;
-       
-                pc.fields.stream_id = 1<<ch;
-                pc.if_context.bandwidth                         = rxcfg.bw_hz;
-                pc.if_context.sample_rate                       = rxcfg.fs_hz;
-                pc.if_context.rf_reference_frequency            = rxcfg.lo_hz;
-                pc.if_context.rf_reference_frequency_offset     = 0;
-                pc.if_context.if_reference_frequency            = if_freq; // 0 for Zero-IF
-                pc.if_context.if_band_offset                    = 0;
-                pc.if_context.gain.stage1                       = gain;
-                pc.if_context.gain.stage2                       = 0;
+
+                pc.fields.stream_id                         = 1 << ch;
+                pc.if_context.bandwidth                     = rxcfg.bw_hz;
+                pc.if_context.sample_rate                   = rxcfg.fs_hz;
+                pc.if_context.rf_reference_frequency        = rxcfg.lo_hz;
+                pc.if_context.rf_reference_frequency_offset = 0;
+                pc.if_context.if_reference_frequency        = if_freq;  // 0 for Zero-IF
+                pc.if_context.if_band_offset                = 0;
+                pc.if_context.gain.stage1                   = gain;
+                pc.if_context.gain.stage2                   = 0;
 
                 pc.if_context.state_and_event_indicators.has.reference_lock = true;
-                pc.if_context.state_and_event_indicators.reference_lock = ((ref == "external") or (ref=="gpsdo"));
+                pc.if_context.state_and_event_indicators.reference_lock     = ((ref == "external") or (ref == "gpsdo"));
 
                 pc.if_context.state_and_event_indicators.has.calibrated_time = true;
-                pc.if_context.state_and_event_indicators.calibrated_time = ((vm.count("pps")) or (ref=="gpsdo"));
+                pc.if_context.state_and_event_indicators.calibrated_time     = ((vm.count("pps")) or (ref == "gpsdo"));
 
                 pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-                int32_t rv = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
+                int32_t rv             = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
                 if (rv < 0) {
                     fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                 }
 
                 // ZMQ
-                zmq_send (zmq_server, buffer, rv*4, 0);
-
+                zmq_send(zmq_server, buffer, rv * 4, 0);
             }
-            
+
             context_changed = false;
         }
 
         ssize_t block_count = 0;
 
-        while (per_channel_cb[0].size() > 2*VRT_SAMPLES_PER_PACKET ) {
+        while (per_channel_cb[0].size() > 2 * VRT_SAMPLES_PER_PACKET) {
 
             for (size_t ch = 0; ch < channel_nums.size(); ch++) {
                 size_t channel = channel_nums[ch];
-        
-                for (uint32_t i = 0; i < 2*VRT_SAMPLES_PER_PACKET; i++) {
+
+                for (uint32_t i = 0; i < 2 * VRT_SAMPLES_PER_PACKET; i++) {
                     bodydata[ch][i] = (int16_t)per_channel_cb[ch].front();
                     per_channel_cb[ch].pop_front();
-                }   
-       
+                }
+
                 num_total_samps += VRT_SAMPLES_PER_PACKET;
 
-                p.fields.stream_id = 1<<ch;
-                p.body = bodydata[ch];
-                p.header.packet_count = (uint8_t)frame_count%16;
+                p.fields.stream_id    = 1 << ch;
+                p.body                = bodydata[ch];
+                p.header.packet_count = (uint8_t)frame_count % 16;
 
                 // Use host time, not very accurate
-                p.fields.integer_seconds_timestamp = time_now.seconds;
-                p.fields.fractional_seconds_timestamp = time_now.frac_ps + block_count*time_per_block;
+                p.fields.integer_seconds_timestamp    = time_now.seconds;
+                p.fields.fractional_seconds_timestamp = time_now.frac_ps + block_count * time_per_block;
 
                 if (p.fields.fractional_seconds_timestamp > 1e12) {
                     p.fields.fractional_seconds_timestamp -= 1e12;
-                    p.fields.integer_seconds_timestamp += 1;      
+                    p.fields.integer_seconds_timestamp += 1;
                 }
-        
+
                 zmq_msg_t msg;
-                int rc = zmq_msg_init_size (&msg, VRT_DATA_PACKET_SIZE*4);
+                int rc = zmq_msg_init_size(&msg, VRT_DATA_PACKET_SIZE * 4);
 
                 int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), VRT_DATA_PACKET_SIZE, true);
 
                 zmq_msg_send(&msg, zmq_server, 0);
 
                 zmq_msg_close(&msg);
-
             }
 
             block_count++;
@@ -642,16 +675,16 @@ int main(int argc, char* argv[])
         // Merge
         if (merge) {
             int mergelen;
-            while ( (mergelen = zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK)) > 0  ) {
+            while ((mergelen = zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK)) > 0) {
                 zmq_msg_t msg;
-                zmq_msg_init_size (&msg, mergelen);
-                memcpy (zmq_msg_data(&msg), buffer, mergelen);
+                zmq_msg_init_size(&msg, mergelen);
+                memcpy(zmq_msg_data(&msg), buffer, mergelen);
                 zmq_msg_send(&msg, zmq_server, 0);
                 zmq_msg_close(&msg);
             }
         }
 
-        // Control 
+        // Control
         int len = zmq_recv(zmq_control, buffer, 100000, ZMQ_NOBLOCK);
         if (len > 0) {
             printf("-> Control context received\n");
@@ -660,8 +693,8 @@ int main(int argc, char* argv[])
             struct vrt_fields f;
 
             int32_t offset = 0;
-            int32_t size = ZMQ_BUFFER_SIZE;
-            int32_t rv = vrt_read_header(buffer + offset, size - offset, &h, true);
+            int32_t size   = ZMQ_BUFFER_SIZE;
+            int32_t rv     = vrt_read_header(buffer + offset, size - offset, &h, true);
 
             /* Parse header */
             if (rv < 0) {
@@ -702,10 +735,10 @@ int main(int argc, char* argv[])
                     // printf("Info: set gain index to %" PRIu8 "\n", rx_gain);
                 }
 
-                last_context = start_time - std::chrono::milliseconds(2*VRT_CONTEXT_INTERVAL); // Trigger context update (next)
+                last_context =
+                    start_time - std::chrono::milliseconds(2 * VRT_CONTEXT_INTERVAL);  // Trigger context update (next)
 
                 context_changed = true;
-
             }
         }
 
@@ -714,41 +747,37 @@ int main(int argc, char* argv[])
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
 
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
-                
+
                 last_update_samps = 0;
                 last_update       = now;
 
                 for (size_t ch = 0; ch < channel_nums.size(); ch++) {
 
-                    double max_iq = 0;
+                    double max_iq    = 0;
                     uint32_t clip_iq = 0;
 
                     double datatype_max = 32767.;
 
-                    for (int i=0; i < VRT_SAMPLES_PER_PACKET; i++ ) {
-                        std::complex<int16_t> sample (bodydata[ch][2*i], bodydata[ch][2*i+1]);
+                    for (int i = 0; i < VRT_SAMPLES_PER_PACKET; i++) {
+                        std::complex<int16_t> sample(bodydata[ch][2 * i], bodydata[ch][2 * i + 1]);
                         max_iq = fmax(max_iq, fmax(fabs(sample.real()), fabs(sample.imag())));
-                        if (fabs(sample.real()) > datatype_max*0.99 || fabs(sample.imag()) > datatype_max*0.99)
+                        if (fabs(sample.real()) > datatype_max * 0.99 || fabs(sample.imag()) > datatype_max * 0.99)
                             clip_iq++;
                     }
 
                     std::cout << "CH" << boost::format("%u") % ch << ": ";
-                    std::cout << boost::format("%3.0f") % (20*log10(max_iq/datatype_max)) << " dBFS (";
-                    std::cout << boost::format("%2.0f") % ceil(log2(max_iq)+1) << "/";
-                    std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                    std::cout << "" << boost::format("%2.0f") % (100.0*clip_iq/num_rx_samps) << "% clip. ";
+                    std::cout << boost::format("%3.0f") % (20 * log10(max_iq / datatype_max)) << " dBFS (";
+                    std::cout << boost::format("%2.0f") % ceil(log2(max_iq) + 1) << "/";
+                    std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                    std::cout << "" << boost::format("%2.0f") % (100.0 * clip_iq / num_rx_samps) << "% clip. ";
                 }
 
                 std::cout << std::endl;
-
             }
         }
-
-
     }
 
     const auto actual_stop_time = std::chrono::steady_clock::now();
@@ -758,11 +787,9 @@ int main(int argc, char* argv[])
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps" << std::endl;
@@ -777,7 +804,7 @@ int main(int argc, char* argv[])
     zmq_close(zmq_control);
     zmq_close(merge_zmq);
     zmq_close(responder);
-  
+
     // finished
     std::cout << std::endl << "Done!" << std::endl << std::endl;
 

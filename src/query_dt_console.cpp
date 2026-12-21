@@ -35,10 +35,11 @@ void sig_int_handler(int)
     stop_signal_called = true;
 }
 
-ssize_t readLine(int fd, void *buffer, size_t n) {
+ssize_t readLine(int fd, void *buffer, size_t n)
+{
 
-    ssize_t numRead;                    /* # of bytes fetched by last read() */
-    size_t totRead;                     /* Total bytes read so far */
+    ssize_t numRead; /* # of bytes fetched by last read() */
+    size_t totRead;  /* Total bytes read so far */
     char *buf;
     char ch;
 
@@ -47,26 +48,26 @@ ssize_t readLine(int fd, void *buffer, size_t n) {
         return -1;
     }
 
-    buf = (char *)buffer;                       /* No pointer arithmetic on "void *" */
+    buf = (char *)buffer; /* No pointer arithmetic on "void *" */
 
     totRead = 0;
     for (;;) {
         numRead = read(fd, &ch, 1);
 
         if (numRead == -1) {
-            if (errno == EINTR)         /* Interrupted --> restart read() */
+            if (errno == EINTR) /* Interrupted --> restart read() */
                 continue;
             else
-                return -1;              /* Some other error */
+                return -1;         /* Some other error */
 
-        } else if (numRead == 0) {      /* EOF */
-            if (totRead == 0)           /* No bytes read; return 0 */
+        } else if (numRead == 0) { /* EOF */
+            if (totRead == 0)      /* No bytes read; return 0 */
                 return 0;
-            else                        /* Some bytes read; add '\0' */
+            else                   /* Some bytes read; add '\0' */
                 break;
 
-        } else {                        /* 'numRead' must be 1 if we get here */
-            if (totRead < n - 1) {      /* Discard > (n - 1) bytes */
+        } else {                   /* 'numRead' must be 1 if we get here */
+            if (totRead < n - 1) { /* Discard > (n - 1) bytes */
                 totRead++;
                 *buf++ = ch;
             }
@@ -80,7 +81,7 @@ ssize_t readLine(int fd, void *buffer, size_t n) {
     return totRead;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string consolehost, format, pointing;
@@ -102,16 +103,14 @@ int main(int argc, char* argv[])
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("Get pointing data from the Dwingeloo Telescope console. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application gets RaDec and AzEl from the DT console.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application gets RaDec and AzEl from the DT console.\n" << std::endl;
         return ~0;
     }
 
     // bool bw_summary             = vm.count("progress") > 0;
 
-    #define J2000_PORT 11030
-    #define STAT_PORT  11042
+#define J2000_PORT 11030
+#define STAT_PORT 11042
 
     struct sockaddr_in servaddr, cli;
 
@@ -137,24 +136,21 @@ int main(int argc, char* argv[])
 
     struct hostent *host;
 
-    if ((host = gethostbyname(consolehost.c_str())) == NULL)
-    {
+    if ((host = gethostbyname(consolehost.c_str())) == NULL) {
         printf("console hostname not known.\n");
         exit(0);
     }
 
     // assign IP, PORT
-    servaddr.sin_family = AF_INET;
+    servaddr.sin_family      = AF_INET;
     servaddr.sin_addr.s_addr = *(long *)(host->h_addr_list[0]);
-    servaddr.sin_port = htons(J2000_PORT);
+    servaddr.sin_port        = htons(J2000_PORT);
 
     // connect the client socket to server socket
-    if (connect(sockfd, (struct sockaddr*)&servaddr, sizeof(servaddr))
-        != 0) {
+    if (connect(sockfd, (struct sockaddr *)&servaddr, sizeof(servaddr)) != 0) {
         printf("connection with the console failed.\n");
         exit(0);
-    }
-    else {
+    } else {
         // printf("connected to the console.\n");
     }
 
@@ -162,8 +158,7 @@ int main(int argc, char* argv[])
 
     size_t len = readLine(sockfd, buffer, 200);
 
-
-    buffer[len-1] = 0; // terminate string;
+    buffer[len - 1] = 0;  // terminate string;
 
     std::string dt_radec(buffer);
 
@@ -188,8 +183,7 @@ int main(int argc, char* argv[])
     servaddr.sin_port = htons(STAT_PORT);
 
     // connect the client socket to server socket
-    if (connect(sockfd, (struct sockaddr*)&servaddr, sizeof(servaddr))
-        != 0) {
+    if (connect(sockfd, (struct sockaddr *)&servaddr, sizeof(servaddr)) != 0) {
         printf("connection with the console (trace) failed.\n");
         exit(0);
     }
@@ -197,8 +191,8 @@ int main(int argc, char* argv[])
     //     printf("connected to the console.\n");
     // }
 
-    len = readLine(sockfd, buffer, 200);
-    buffer[len-1] = 0; // terminate string;
+    len             = readLine(sockfd, buffer, 200);
+    buffer[len - 1] = 0;  // terminate string;
 
     std::string dt_azel(buffer);
 
@@ -206,19 +200,19 @@ int main(int argc, char* argv[])
     boost::split(azel_values, dt_azel, boost::is_any_of(" ,"));
 
     char *ptr;
-    double azimuth = 360.0*strtod(azel_values[0].c_str(), &ptr)/(2*M_PI) ;
+    double azimuth = 360.0 * strtod(azel_values[0].c_str(), &ptr) / (2 * M_PI);
 
-    azimuth = fmod((azimuth+180.0),360.0);
+    azimuth = fmod((azimuth + 180.0), 360.0);
 
-    double elevation = 360.0*strtod(azel_values[1].c_str(), &ptr)/(2*M_PI) ;
+    double elevation = 360.0 * strtod(azel_values[1].c_str(), &ptr) / (2 * M_PI);
 
     // OUTPUT
 
-    uint8_t ra_index= 2;
+    uint8_t ra_index  = 2;
     uint8_t dec_index = 3;
 
     if (pointing == "setpoint") {
-        ra_index= 0;
+        ra_index  = 0;
         dec_index = 1;
     }
 
@@ -244,7 +238,7 @@ int main(int argc, char* argv[])
         printf("Azimuth: %.2lf\n", azimuth);
         printf("Elevation: %.2lf\n", elevation);
     } else {
-        printf ("unknown format\n");
+        printf("unknown format\n");
     }
 
     /* clean up */

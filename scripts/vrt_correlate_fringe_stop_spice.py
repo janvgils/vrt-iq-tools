@@ -214,5 +214,3 @@ while True:
 		print("Responding:",to_send)
 
 		socket.send_multipart([identity, to_send.encode()])
-
-

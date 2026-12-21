@@ -53,11 +53,11 @@ void sig_int_handler(int)
 /* A data packet of one input channel, held until the packet of the other
  * input channel with the same timestamp has arrived. */
 struct pending_packet {
-    bool                  have;
-    uint64_t              integer_seconds_timestamp;
-    uint64_t              fractional_seconds_timestamp;
-    uint32_t              offset;
-    uint32_t              num_samps;
+    bool have;
+    uint64_t integer_seconds_timestamp;
+    uint64_t fractional_seconds_timestamp;
+    uint32_t offset;
+    uint32_t num_samps;
     std::vector<uint32_t> words;  // header, fields and payload
 };
 
@@ -69,16 +69,16 @@ struct level_estimate {
     double power;  // mean |x|^2, including DC
 };
 
-static void accumulate_level(const uint32_t* payload, uint32_t num_samps, level_estimate* l)
+static void accumulate_level(const uint32_t *payload, uint32_t num_samps, level_estimate *l)
 {
     double sum_re = 0, sum_im = 0, sum_pow = 0;
 
     for (uint32_t i = 0; i < num_samps; i++) {
         const uint32_t word = payload[i];
-        const double   re   = (double)(int16_t)(word & 0xFFFF);
-        const double   im   = (double)(int16_t)((word >> 16) & 0xFFFF);
-        sum_re  += re;
-        sum_im  += im;
+        const double re     = (double)(int16_t)(word & 0xFFFF);
+        const double im     = (double)(int16_t)((word >> 16) & 0xFFFF);
+        sum_re += re;
+        sum_im += im;
         sum_pow += re * re + im * im;
     }
 
@@ -87,18 +87,15 @@ static void accumulate_level(const uint32_t* payload, uint32_t num_samps, level_
     l->power   = sum_pow / num_samps;
 }
 
-static double level_variance(const level_estimate* l)
+static double level_variance(const level_estimate *l)
 {
     return std::max(0.0, l->power - l->mean_re * l->mean_re - l->mean_im * l->mean_im);
 }
 
 /* Delay a packet of samples by the length of hist, which holds the tail of the
  * previous packet and is updated to the tail of this one. */
-static void delay_samples(const uint32_t* payload,
-                          uint32_t num_samps,
-                          std::vector<std::complex<float>>& hist,
-                          std::vector<std::complex<float>>& scratch,
-                          std::complex<float>* out)
+static void delay_samples(const uint32_t *payload, uint32_t num_samps, std::vector<std::complex<float>> &hist,
+                          std::vector<std::complex<float>> &scratch, std::complex<float> *out)
 {
     const size_t d = hist.size();
 
@@ -106,15 +103,14 @@ static void delay_samples(const uint32_t* payload,
     std::copy(hist.begin(), hist.end(), scratch.begin());
     for (uint32_t i = 0; i < num_samps; i++) {
         const uint32_t word = payload[i];
-        scratch[d + i] = std::complex<float>((float)(int16_t)(word & 0xFFFF),
-                                             (float)(int16_t)((word >> 16) & 0xFFFF));
+        scratch[d + i] = std::complex<float>((float)(int16_t)(word & 0xFFFF), (float)(int16_t)((word >> 16) & 0xFFFF));
     }
 
     std::copy(scratch.begin(), scratch.begin() + num_samps, out);
     std::copy(scratch.end() - d, scratch.end(), hist.begin());
 }
 
-static inline int16_t saturate(float v, uint64_t* clipped)
+static inline int16_t saturate(float v, uint64_t *clipped)
 {
     const float r = std::nearbyint(v);
     if (r > 32767.0f) {
@@ -130,15 +126,11 @@ static inline int16_t saturate(float v, uint64_t* clipped)
 
 /* Send a copy of a packet with its stream id replaced, and for a data packet
  * its packet count, so that the output channels count in step. */
-static void send_packet(void* responder,
-                        const uint32_t* words,
-                        int len,
-                        uint32_t stream_id,
-                        int32_t packet_count)
+static void send_packet(void *responder, const uint32_t *words, int len, uint32_t stream_id, int32_t packet_count)
 {
     zmq_msg_t msg;
     zmq_msg_init_size(&msg, len);
-    uint32_t* out = (uint32_t*)zmq_msg_data(&msg);
+    uint32_t *out = (uint32_t *)zmq_msg_data(&msg);
     memcpy(out, words, len);
 
     if (packet_count >= 0) {
@@ -152,7 +144,7 @@ static void send_packet(void* responder,
     zmq_msg_close(&msg);
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -237,8 +229,8 @@ int main(int argc, char* argv[])
         channel_nums.push_back(std::stoi(channel_strings[ch]));
     }
 
-    if (channel_nums.size() != 2 or channel_nums[0] == channel_nums[1]
-        or channel_nums[0] >= 32 or channel_nums[1] >= 32) {
+    if (channel_nums.size() != 2 or channel_nums[0] == channel_nums[1] or channel_nums[0] >= 32 or
+        channel_nums[1] >= 32) {
         std::cerr << "Specify two different channels with --channel, e.g. \"0,1\"." << std::endl;
         return ~0;
     }
@@ -265,38 +257,38 @@ int main(int argc, char* argv[])
     init_context(&input_context[0]);
     init_context(&input_context[1]);
 
-    packet_type vrt_packet {};
+    packet_type vrt_packet{};
     vrt_packet.channel_filt = (1u << channel_nums[0]) | (1u << channel_nums[1]);
 
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (!(vm.count("pub-port") > 0)) {
-        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*pub_instance;
+        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * pub_instance;
     }
 
     // ZMQ
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     void *responder = zmq_socket(context, ZMQ_PUB);
-    rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    rc              = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     connect_string = "tcp://*:" + std::to_string(pub_port);
-    rc = zmq_bind(responder, connect_string.c_str());
-    assert (rc == 0);
+    rc             = zmq_bind(responder, connect_string.c_str());
+    assert(rc == 0);
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
     uint32_t out_buffer[2][ZMQ_BUFFER_SIZE];
@@ -304,12 +296,12 @@ int main(int argc, char* argv[])
     uint64_t num_total_samps = 0;
 
     // Track time and samps between updating the BW summary
-    auto last_update = start_time;
+    auto last_update           = start_time;
     uint64_t last_update_samps = 0;
 
     // Contexts of the two input channels, bit k set once channel k has one
     uint32_t contexts_received = 0;
-    int32_t  last_gain[2]      = {0, 0};
+    int32_t last_gain[2]       = {0, 0};
 
     // Packets waiting for their counterpart on the other channel
     pending_packet pending[2];
@@ -317,20 +309,20 @@ int main(int argc, char* argv[])
         pending[k].have = false;
         pending[k].words.resize(ZMQ_BUFFER_SIZE);
     }
-    uint64_t unpaired = 0;
+    uint64_t unpaired      = 0;
     bool unpaired_reported = false;
 
     // Equalizer state
-    bool           levels_valid = false;
-    level_estimate level[2]     = {{0, 0, 0}, {0, 0, 0}};
-    auto           last_stats   = start_time;
-    uint64_t       clipped      = 0;  // components of both combinations
-    uint64_t       stats_samps  = 0;
+    bool levels_valid       = false;
+    level_estimate level[2] = {{0, 0, 0}, {0, 0, 0}};
+    auto last_stats         = start_time;
+    uint64_t clipped        = 0;  // components of both combinations
+    uint64_t stats_samps    = 0;
 
     // Delay lines, one of which is empty
     std::vector<std::complex<float>> hist[2];
     hist[0].assign(delay < 0 ? -delay : 0, 0);
-    hist[1].assign(delay > 0 ?  delay : 0, 0);
+    hist[1].assign(delay > 0 ? delay : 0, 0);
     std::vector<std::complex<float>> scratch;
     std::vector<std::complex<float>> samples[2];
     samples[0].resize(VRT_SAMPLES_PER_PACKET);
@@ -345,9 +337,8 @@ int main(int argc, char* argv[])
 
     std::signal(SIGINT, &sig_int_handler);
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-           and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+           (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
         len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
         if (len <= 0)
@@ -386,9 +377,10 @@ int main(int argc, char* argv[])
 
             for (int c = 0; c < 2; c++) {
                 if (input_context[c].data_item_size != 16) {
-                    fprintf(stderr, "# Error: channel %u carries %u-bit samples, "
-                                    "vrt_hybrid requires 16-bit. Insert "
-                                    "'vrt_quantize --unpack' ahead of it.\n",
+                    fprintf(stderr,
+                            "# Error: channel %u carries %u-bit samples, "
+                            "vrt_hybrid requires 16-bit. Insert "
+                            "'vrt_quantize --unpack' ahead of it.\n",
                             channel_nums[c], input_context[c].data_item_size);
                     exit(1);
                 }
@@ -414,7 +406,7 @@ int main(int argc, char* argv[])
             start_rx = true;
         }
 
-        if (not (start_rx and vrt_packet.data))
+        if (not(start_rx and vrt_packet.data))
             continue;
 
         if (vrt_packet.lost_frame)
@@ -438,7 +430,7 @@ int main(int argc, char* argv[])
         pending[k].num_samps                    = vrt_packet.num_rx_samps;
         memcpy(pending[k].words.data(), buffer, len);
 
-        if (not (pending[0].have and pending[1].have))
+        if (not(pending[0].have and pending[1].have))
             continue;
 
         {
@@ -446,7 +438,7 @@ int main(int argc, char* argv[])
                                            pending[0].fractional_seconds_timestamp};
             const struct vrt_time_ps t1 = {(int64_t)pending[1].integer_seconds_timestamp,
                                            pending[1].fractional_seconds_timestamp};
-            const int64_t skew = vrt_time_diff_ps(t0, t1);
+            const int64_t skew          = vrt_time_diff_ps(t0, t1);
 
             if (skew != 0 or pending[0].num_samps != pending[1].num_samps) {
                 // Drop the older one, the newer may still find its counterpart
@@ -477,8 +469,8 @@ int main(int argc, char* argv[])
                 accumulate_level(&pending[c].words[pending[c].offset], num_samps, &packet_level[c]);
 
             if (not levels_valid) {
-                level[0] = packet_level[0];
-                level[1] = packet_level[1];
+                level[0]     = packet_level[0];
+                level[1]     = packet_level[1];
                 levels_valid = true;
             } else {
                 // Track the level slowly, so that the estimate follows gain
@@ -489,7 +481,7 @@ int main(int argc, char* argv[])
                 for (int c = 0; c < 2; c++) {
                     level[c].mean_re += alpha * (packet_level[c].mean_re - level[c].mean_re);
                     level[c].mean_im += alpha * (packet_level[c].mean_im - level[c].mean_im);
-                    level[c].power   += alpha * (packet_level[c].power   - level[c].power);
+                    level[c].power += alpha * (packet_level[c].power - level[c].power);
                 }
             }
 
@@ -498,33 +490,30 @@ int main(int argc, char* argv[])
             if (p0 > 0 and p1 > 0) {
                 // Both to the geometric mean of the two powers
                 const double ratio = p0 / p1;
-                gain[0] = pow(ratio, -0.25);
-                gain[1] = pow(ratio,  0.25);
+                gain[0]            = pow(ratio, -0.25);
+                gain[1]            = pow(ratio, 0.25);
             }
         }
 
         for (int c = 0; c < 2; c++)
-            delay_samples(&pending[c].words[pending[c].offset], num_samps, hist[c], scratch,
-                          samples[c].data());
+            delay_samples(&pending[c].words[pending[c].offset], num_samps, hist[c], scratch, samples[c].data());
 
         // Combine
         {
-            const float               g0  = (float)(gain[0] * M_SQRT1_2);
+            const float g0                = (float)(gain[0] * M_SQRT1_2);
             const std::complex<float> rot = std::complex<float>(rotation * gain[1] * M_SQRT1_2);
-            const uint32_t            off = pending[0].offset;
+            const uint32_t off            = pending[0].offset;
 
             for (uint32_t i = 0; i < num_samps; i++) {
-                const std::complex<float> x = g0  * samples[0][i];
+                const std::complex<float> x = g0 * samples[0][i];
                 const std::complex<float> y = rot * samples[1][i];
                 const std::complex<float> s = x + y;
                 const std::complex<float> d = x - y;
 
                 out_buffer[0][off + i] =
-                    ((uint32_t)(uint16_t)saturate(s.imag(), &clipped) << 16)
-                    | (uint16_t)saturate(s.real(), &clipped);
+                    ((uint32_t)(uint16_t)saturate(s.imag(), &clipped) << 16) | (uint16_t)saturate(s.real(), &clipped);
                 out_buffer[1][off + i] =
-                    ((uint32_t)(uint16_t)saturate(d.imag(), &clipped) << 16)
-                    | (uint16_t)saturate(d.real(), &clipped);
+                    ((uint32_t)(uint16_t)saturate(d.imag(), &clipped) << 16) | (uint16_t)saturate(d.real(), &clipped);
             }
 
             // Header and fields of the first channel, timestamps are equal
@@ -542,29 +531,22 @@ int main(int argc, char* argv[])
         pending[1].have = false;
 
         num_total_samps += num_samps;
-        stats_samps     += num_samps;
+        stats_samps += num_samps;
 
         if (progress)
-            show_progress_stats(
-                now,
-                &last_update,
-                &last_update_samps,
-                &out_buffer[0][pending[0].offset],
-                num_samps, 0
-            );
+            show_progress_stats(now, &last_update, &last_update_samps, &out_buffer[0][pending[0].offset], num_samps, 0);
 
-        if (progress and stats_samps > 0
-            and std::chrono::duration<double>(now - last_stats).count() > HYBRID_STATS_INTERVAL) {
+        if (progress and stats_samps > 0 and
+            std::chrono::duration<double>(now - last_stats).count() > HYBRID_STATS_INTERVAL) {
 
             const double fs = 32768.0 * 32768.0;
             std::cout << "\t";
             if (not fixed_gain)
-                std::cout << boost::format("CH%u: %6.1f dBFS, CH%u: %6.1f dBFS, ")
-                                 % channel_nums[0] % (10*log10(level_variance(&level[0])/fs))
-                                 % channel_nums[1] % (10*log10(level_variance(&level[1])/fs));
-            std::cout << boost::format("gain %+.2f dB, %.2f%% clip.")
-                             % (20*log10(gain[1]/gain[0]))
-                             % (100.0*clipped/(4*stats_samps));
+                std::cout << boost::format("CH%u: %6.1f dBFS, CH%u: %6.1f dBFS, ") % channel_nums[0] %
+                                 (10 * log10(level_variance(&level[0]) / fs)) % channel_nums[1] %
+                                 (10 * log10(level_variance(&level[1]) / fs));
+            std::cout << boost::format("gain %+.2f dB, %.2f%% clip.") % (20 * log10(gain[1] / gain[0])) %
+                             (100.0 * clipped / (4 * stats_samps));
             std::cout << std::endl;
 
             clipped     = 0;
@@ -582,5 +564,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

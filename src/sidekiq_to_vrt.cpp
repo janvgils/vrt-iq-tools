@@ -97,7 +97,7 @@ static std::atomic<bool> stop_signal_called{false};
 // After a critical error libsidekiq must not be called anymore (by default it
 // exits the process); this handler stops the tool cleanly instead.
 static std::atomic<bool> critical_error{false};
-static void critical_error_handler(int32_t status, void*)
+static void critical_error_handler(int32_t status, void *)
 {
     fprintf(stderr, "Error: libsidekiq critical error (status %d), stopping\n", (int)status);
     critical_error     = true;
@@ -142,22 +142,22 @@ static inline int16_t sign_extend_12(uint32_t v)
 // swaps the fields too, so a is Q and b is I (measured on the TX2i, as in
 // ls-sdr-dev). Unpacked into I/Q int16 pairs, the same as the card sends them
 // unpacked (12 bits, sign extended). num_samples is a multiple of 4.
-static void unpack_iq(const void* packed, int16_t* iq, uint32_t num_samples)
+static void unpack_iq(const void *packed, int16_t *iq, uint32_t num_samples)
 {
-    const uint8_t* p = (const uint8_t*)packed;
+    const uint8_t *p = (const uint8_t *)packed;
     for (uint32_t n = 0; n < num_samples; n += 4, p += 12, iq += 8) {
         uint32_t w0, w1, w2;
         memcpy(&w0, p, 4);
         memcpy(&w1, p + 4, 4);
         memcpy(&w2, p + 8, 4);
-        iq[0] = sign_extend_12(w0 >> 8);                // I0 (b0)
-        iq[1] = sign_extend_12(w0 >> 20);               // Q0 (a0)
-        iq[2] = sign_extend_12(w1 >> 16);               // I1 (b1)
-        iq[3] = sign_extend_12((w0 << 4) | (w1 >> 28)); // Q1 (a1)
-        iq[4] = sign_extend_12((w1 << 8) | (w2 >> 24)); // I2 (b2)
-        iq[5] = sign_extend_12(w1 >> 4);                // Q2 (a2)
-        iq[6] = sign_extend_12(w2);                     // I3 (b3)
-        iq[7] = sign_extend_12(w2 >> 12);               // Q3 (a3)
+        iq[0] = sign_extend_12(w0 >> 8);                 // I0 (b0)
+        iq[1] = sign_extend_12(w0 >> 20);                // Q0 (a0)
+        iq[2] = sign_extend_12(w1 >> 16);                // I1 (b1)
+        iq[3] = sign_extend_12((w0 << 4) | (w1 >> 28));  // Q1 (a1)
+        iq[4] = sign_extend_12((w1 << 8) | (w2 >> 24));  // I2 (b2)
+        iq[5] = sign_extend_12(w1 >> 4);                 // Q2 (a2)
+        iq[6] = sign_extend_12(w2);                      // I3 (b3)
+        iq[7] = sign_extend_12(w2 >> 12);                // Q3 (a3)
     }
 }
 
@@ -170,10 +170,9 @@ static struct vrt_time_ps sys_ticks_to_time(uint64_t ticks, uint64_t sys_freq)
 }
 
 // Convert VRT (Unix) time to Sidekiq system timestamp ticks.
-static uint64_t time_to_sys_ticks(const struct vrt_time_ps& t, uint64_t sys_freq)
+static uint64_t time_to_sys_ticks(const struct vrt_time_ps &t, uint64_t sys_freq)
 {
-    return (uint64_t)t.seconds * sys_freq
-           + (uint64_t)(((unsigned __int128)t.frac_ps * sys_freq) / VRT_PS_PER_SECOND);
+    return (uint64_t)t.seconds * sys_freq + (uint64_t)(((unsigned __int128)t.frac_ps * sys_freq) / VRT_PS_PER_SECOND);
 }
 
 // t + seconds (which may be negative), at picosecond resolution
@@ -189,10 +188,10 @@ static struct vrt_time_ps time_add_seconds(struct vrt_time_ps t, long double sec
 }
 
 // a - b in seconds
-static long double time_diff(const struct vrt_time_ps& a, const struct vrt_time_ps& b)
+static long double time_diff(const struct vrt_time_ps &a, const struct vrt_time_ps &b)
 {
-    return (long double)(a.seconds - b.seconds)
-           + ((long double)a.frac_ps - (long double)b.frac_ps) / (long double)VRT_PS_PER_SECOND;
+    return (long double)(a.seconds - b.seconds) +
+           ((long double)a.frac_ps - (long double)b.frac_ps) / (long double)VRT_PS_PER_SECOND;
 }
 
 static double seconds_since(std::chrono::steady_clock::time_point t)
@@ -203,14 +202,14 @@ static double seconds_since(std::chrono::steady_clock::time_point t)
 /******************************** scheduling *********************************/
 
 // Parse a CPU list like "1,2" or "1-2" (as used by taskset/isolcpus).
-static bool parse_cpu_list(const std::string& list, std::vector<int>& cpus)
+static bool parse_cpu_list(const std::string &list, std::vector<int> &cpus)
 {
     std::stringstream ss(list);
     std::string item;
     while (std::getline(ss, item, ',')) {
         if (item.empty())
             return false;
-        char* end;
+        char *end;
         long first = strtol(item.c_str(), &end, 10);
         long last  = first;
         if (*end == '-')
@@ -223,7 +222,7 @@ static bool parse_cpu_list(const std::string& list, std::vector<int>& cpus)
     return not cpus.empty();
 }
 
-static bool set_thread_affinity(pid_t tid, const std::vector<int>& cpus)
+static bool set_thread_affinity(pid_t tid, const std::vector<int> &cpus)
 {
     cpu_set_t set;
     CPU_ZERO(&set);
@@ -241,12 +240,11 @@ static bool set_thread_affinity(pid_t tid, const std::vector<int>& cpus)
 static int set_realtime_priority(int priority)
 {
     struct rlimit limit;
-    if (geteuid() != 0 and getrlimit(RLIMIT_RTPRIO, &limit) == 0
-        and limit.rlim_cur != RLIM_INFINITY and (rlim_t)priority > limit.rlim_cur) {
+    if (geteuid() != 0 and getrlimit(RLIMIT_RTPRIO, &limit) == 0 and limit.rlim_cur != RLIM_INFINITY and
+        (rlim_t) priority > limit.rlim_cur) {
         if (limit.rlim_cur == 0)
             return 0;
-        fprintf(stderr, "Warning: realtime priority limited to %d by RLIMIT_RTPRIO\n",
-                (int)limit.rlim_cur);
+        fprintf(stderr, "Warning: realtime priority limited to %d by RLIMIT_RTPRIO\n", (int)limit.rlim_cur);
         priority = (int)limit.rlim_cur;
     }
     struct sched_param param;
@@ -259,20 +257,19 @@ static int set_realtime_priority(int priority)
 // Pin the main (receive) thread to the first CPU and all other threads of the
 // process to the remaining CPUs. On isolated cores (isolcpus) the kernel does
 // not move threads between CPUs, so this spreads the load explicitly.
-static void spread_threads(pid_t main_tid, const std::vector<int>& cpus)
+static void spread_threads(pid_t main_tid, const std::vector<int> &cpus)
 {
     if (cpus.size() < 2)
         return;
     std::vector<int> main_cpu(cpus.begin(), cpus.begin() + 1);
     std::vector<int> other_cpus(cpus.begin() + 1, cpus.end());
     if (not set_thread_affinity(main_tid, main_cpu))
-        fprintf(stderr, "Warning: unable to pin receive thread to CPU %d: %s\n", main_cpu[0],
-                strerror(errno));
+        fprintf(stderr, "Warning: unable to pin receive thread to CPU %d: %s\n", main_cpu[0], strerror(errno));
     int moved  = 0;
-    DIR* tasks = opendir("/proc/self/task");
+    DIR *tasks = opendir("/proc/self/task");
     if (tasks == NULL)
         return;
-    while (struct dirent* entry = readdir(tasks)) {
+    while (struct dirent *entry = readdir(tasks)) {
         pid_t tid = (pid_t)atoi(entry->d_name);
         if (tid <= 0 or tid == main_tid)
             continue;
@@ -283,8 +280,7 @@ static void spread_threads(pid_t main_tid, const std::vector<int>& cpus)
     std::string others;
     for (int c : other_cpus)
         others += (others.empty() ? "" : ",") + std::to_string(c);
-    printf("Info: receive thread on CPU %d, %d other threads on CPU %s\n", main_cpu[0], moved,
-           others.c_str());
+    printf("Info: receive thread on CPU %d, %d other threads on CPU %s\n", main_cpu[0], moved, others.c_str());
 }
 
 // Receive buffers; large enough for any message we accept (ZMQ_BUFFER_SIZE
@@ -292,9 +288,9 @@ static void spread_threads(pid_t main_tid, const std::vector<int>& cpus)
 static uint32_t control_buffer[ZMQ_BUFFER_SIZE / sizeof(uint32_t)];
 static uint32_t transmit_buffer[ZMQ_BUFFER_SIZE / sizeof(uint32_t)];
 
-void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void* zmq_transmit)
+void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void *zmq_transmit)
 {
-    skiq_tx_block_t* p_tx_block = skiq_tx_block_allocate(TX_BLOCK_SIZE);
+    skiq_tx_block_t *p_tx_block = skiq_tx_block_allocate(TX_BLOCK_SIZE);
     if (p_tx_block == NULL) {
         fprintf(stderr, "Error: unable to allocate Tx block\n");
         return;
@@ -326,7 +322,7 @@ void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void* zmq_transmit
         struct vrt_fields f;
 
         int32_t offset = 0;
-        int32_t rv = vrt_read_header(transmit_buffer + offset, size - offset, &h, true);
+        int32_t rv     = vrt_read_header(transmit_buffer + offset, size - offset, &h, true);
         if (rv < 0) {
             fprintf(stderr, "Failed to parse Tx header: %s\n", vrt_string_error(rv));
             continue;
@@ -344,15 +340,15 @@ void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void* zmq_transmit
         offset += rv;
 
         int32_t num_tx_samps = (int32_t)h.packet_size - offset - (h.has.trailer ? 1 : 0);
-        num_tx_samps = std::min(num_tx_samps, size - offset);
+        num_tx_samps         = std::min(num_tx_samps, size - offset);
         if (num_tx_samps <= 0)
             continue;
 
         for (int32_t i = 0; i < num_tx_samps; i++) {
             int16_t re;
-            memcpy(&re, (char*)&transmit_buffer[offset + i], 2);
+            memcpy(&re, (char *)&transmit_buffer[offset + i], 2);
             int16_t img;
-            memcpy(&img, (char*)&transmit_buffer[offset + i] + 2, 2);
+            memcpy(&img, (char *)&transmit_buffer[offset + i] + 2, 2);
 
             // 16 bit VRT samples to the 12 bit DAC
             p_tx_block->data[counter * 2]     = re / SIDEKIQ_SAMPLE_SCALE;
@@ -363,8 +359,7 @@ void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void* zmq_transmit
             if (counter == TX_BLOCK_SIZE) {
                 int32_t status = skiq_transmit(card, curr_tx_hdl, p_tx_block, NULL);
                 if (0 != status) {
-                    fprintf(stderr, "Error: failed to transmit data (result code %" PRIi32 ")\n",
-                            status);
+                    fprintf(stderr, "Error: failed to transmit data (result code %" PRIi32 ")\n", status);
                 }
                 counter = 0;
             }
@@ -375,7 +370,7 @@ void transmit_worker(uint8_t card, skiq_tx_hdl_t curr_tx_hdl, void* zmq_transmit
     skiq_tx_block_free(p_tx_block);
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string ref, merge_address, cpu_list;
@@ -464,8 +459,7 @@ int main(int argc, char* argv[])
     bool packed      = vm.count("packed") > 0;
 
     if (card_arg >= SKIQ_MAX_NUM_CARDS) {
-        fprintf(stderr, "Error: card number %u out of range (0-%u)\n", card_arg,
-                SKIQ_MAX_NUM_CARDS - 1);
+        fprintf(stderr, "Error: card number %u out of range (0-%u)\n", card_arg, SKIQ_MAX_NUM_CARDS - 1);
         return EXIT_FAILURE;
     }
 
@@ -501,8 +495,7 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
     if (ref != "internal" and ref != "external") {
-        fprintf(stderr, "Error: unsupported reference source '%s' (internal or external)\n",
-                ref.c_str());
+        fprintf(stderr, "Error: unsupported reference source '%s' (internal or external)\n", ref.c_str());
         return EXIT_FAILURE;
     }
     if (manual_gain and rx_gain_arg > 255) {
@@ -532,8 +525,7 @@ int main(int argc, char* argv[])
         if (set_thread_affinity(main_tid, cpus)) {
             printf("Info: pinned to CPU %s\n", cpu_list.c_str());
         } else {
-            fprintf(stderr, "Error: unable to pin to CPU %s: %s\n", cpu_list.c_str(),
-                    strerror(errno));
+            fprintf(stderr, "Error: unable to pin to CPU %s: %s\n", cpu_list.c_str(), strerror(errno));
             return EXIT_FAILURE;
         }
     }
@@ -559,7 +551,7 @@ int main(int argc, char* argv[])
 
     // Report how long each configuration step took (card initialization can
     // take many seconds).
-    auto step_done = [&](const char* what) {
+    auto step_done = [&](const char *what) {
         printf("Info: %s (%.2f s)\n", what, seconds_since(step_time));
         step_time = std::chrono::steady_clock::now();
     };
@@ -570,8 +562,7 @@ int main(int argc, char* argv[])
     status = skiq_init(skiq_xport_type_auto, skiq_xport_init_level_full, &card, 1);
     if (status != 0) {
         if ((EBUSY == status) and (0 != skiq_is_card_avail(card, &owner))) {
-            fprintf(stderr,
-                    "Error: card %" PRIu8 " is already in use (by process ID %u); cannot initialize card.\n",
+            fprintf(stderr, "Error: card %" PRIu8 " is already in use (by process ID %u); cannot initialize card.\n",
                     card, (unsigned int)owner);
         } else if (-EINVAL == status) {
             fprintf(stderr,
@@ -585,7 +576,7 @@ int main(int argc, char* argv[])
     step_done("card initialized");
 
     // From here on, release the card on errors
-    auto fail = [&](const char* what, int32_t rc) {
+    auto fail = [&](const char *what, int32_t rc) {
         fprintf(stderr, "Error: %s (status %" PRIi32 ": %s)\n", what, rc, strerror(abs(rc)));
         release_card();
         return EXIT_FAILURE;
@@ -620,15 +611,13 @@ int main(int argc, char* argv[])
     if (status != 0)
         return fail("failed to set Rx sample rate or bandwidth", status);
 
-    status = skiq_read_rx_sample_rate_and_bandwidth(card, curr_rx_hdl, &read_sample_rate,
-                                                    &actual_sample_rate, &read_bandwidth,
-                                                    &actual_bandwidth);
+    status = skiq_read_rx_sample_rate_and_bandwidth(card, curr_rx_hdl, &read_sample_rate, &actual_sample_rate,
+                                                    &read_bandwidth, &actual_bandwidth);
     if (status != 0)
         return fail("failed to read Rx sample rate and bandwidth", status);
 
     printf("Info: requested sample rate is %u, requested bandwidth is %u\n", sample_rate, bandwidth);
-    printf("Info: actual sample rate is %f, actual bandwidth is %u\n", actual_sample_rate,
-           actual_bandwidth);
+    printf("Info: actual sample rate is %f, actual bandwidth is %u\n", actual_sample_rate, actual_bandwidth);
 
     if ((actual_sample_rate != sample_rate) || (actual_bandwidth < bandwidth)) {
         printf("Warning: sample rate or bandwidth does not match the requested value.\n");
@@ -642,12 +631,11 @@ int main(int argc, char* argv[])
         if (status != 0)
             return fail("failed to set Tx sample rate or bandwidth", status);
 
-        status = skiq_read_tx_sample_rate_and_bandwidth(card, curr_tx_hdl, &read_sample_rate,
-                                                        &actual_tx_sample_rate, &read_bandwidth,
-                                                        &actual_tx_bandwidth);
+        status = skiq_read_tx_sample_rate_and_bandwidth(card, curr_tx_hdl, &read_sample_rate, &actual_tx_sample_rate,
+                                                        &read_bandwidth, &actual_tx_bandwidth);
         if (status == 0) {
-            printf("Info: actual Tx sample rate is %f, actual Tx bandwidth is %u\n",
-                   actual_tx_sample_rate, actual_tx_bandwidth);
+            printf("Info: actual Tx sample rate is %f, actual Tx bandwidth is %u\n", actual_tx_sample_rate,
+                   actual_tx_bandwidth);
             if ((actual_tx_sample_rate != sample_rate) || (actual_tx_bandwidth < bandwidth))
                 printf("Warning: Tx sample rate or bandwidth does not match the requested value.\n");
         }
@@ -662,7 +650,7 @@ int main(int argc, char* argv[])
             return fail("failed to set the Rx analog filter bandwidth", status);
     }
     uint32_t analog_bandwidth = 0;
-    status = skiq_read_rx_analog_filter_bandwidth(card, curr_rx_hdl, &analog_bandwidth);
+    status                    = skiq_read_rx_analog_filter_bandwidth(card, curr_rx_hdl, &analog_bandwidth);
     if (status == 0) {
         if (vm.count("analog-bw"))
             printf("Info: requested analog filter bandwidth is %u\n", (uint32_t)analog_bw);
@@ -692,8 +680,7 @@ int main(int argc, char* argv[])
     step_done("LO configured");
 
     /* now that the Rx freq is set, set the gain mode and gain */
-    status = skiq_write_rx_gain_mode(card, curr_rx_hdl,
-                                     manual_gain ? skiq_rx_gain_manual : skiq_rx_gain_auto);
+    status = skiq_write_rx_gain_mode(card, curr_rx_hdl, manual_gain ? skiq_rx_gain_manual : skiq_rx_gain_auto);
     if (status != 0)
         return fail("failed to set Rx gain mode", status);
     printf("Info: configured %s gain mode\n", manual_gain ? "manual" : "auto");
@@ -714,8 +701,7 @@ int main(int argc, char* argv[])
     if (enable_tx) {
         if ((status = skiq_write_tx_attenuation(card, curr_tx_hdl, tx_gain)) != 0)
             return fail("unable to configure Tx attenuation", status);
-        if ((status = skiq_write_tx_data_flow_mode(card, curr_tx_hdl,
-                                                   skiq_tx_immediate_data_flow_mode)) != 0)
+        if ((status = skiq_write_tx_data_flow_mode(card, curr_tx_hdl, skiq_tx_immediate_data_flow_mode)) != 0)
             return fail("unable to configure Tx data flow mode", status);
         if ((status = skiq_write_tx_block_size(card, curr_tx_hdl, TX_BLOCK_SIZE)) != 0)
             return fail("unable to configure Tx block size", status);
@@ -754,16 +740,14 @@ int main(int argc, char* argv[])
         return fail("unable to set timestamps", status);
 
     // PPS edges: the card latches the system and RF timestamps at every edge.
-    uint32_t pps_calibration_second = 0; // second at which the clock was set on PPS
+    uint32_t pps_calibration_second = 0;  // second at which the clock was set on PPS
     uint64_t sync_edge_rf = 0, sync_edge_sys = 0;
 
     // Wait (up to timeout_s) for a PPS edge other than the one at prev_sys.
-    auto wait_for_pps_edge = [&](uint64_t prev_sys, double timeout_s, uint64_t& edge_rf,
-                                 uint64_t& edge_sys) {
+    auto wait_for_pps_edge = [&](uint64_t prev_sys, double timeout_s, uint64_t &edge_rf, uint64_t &edge_sys) {
         const auto t0 = std::chrono::steady_clock::now();
         while (not stop_signal_called and seconds_since(t0) < timeout_s) {
-            if (skiq_read_last_1pps_timestamp(card, &edge_rf, &edge_sys) == 0
-                and edge_sys != prev_sys)
+            if (skiq_read_last_1pps_timestamp(card, &edge_rf, &edge_sys) == 0 and edge_sys != prev_sys)
                 return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
@@ -789,15 +773,13 @@ int main(int argc, char* argv[])
         // then verify on the edge after that.
         const int max_attempts = 5;
         bool synced            = false;
-        for (int attempt = 1; attempt <= max_attempts and not synced and not stop_signal_called;
-             attempt++) {
+        for (int attempt = 1; attempt <= max_attempts and not synced and not stop_signal_called; attempt++) {
             uint64_t s0, s1, s2, rf;
             if (not wait_for_pps_edge(edge_sys, 1.5, rf, s0))
                 break;
             const struct vrt_time_ps host = vrt_time_now();
-            const int64_t this_second =
-                llroundl(time_diff(host, {0, 0}) - (long double)pps_offset);
-            const int64_t next_second = this_second + 1;
+            const int64_t this_second     = llroundl(time_diff(host, {0, 0}) - (long double)pps_offset);
+            const int64_t next_second     = this_second + 1;
             const uint64_t next_ticks =
                 (uint64_t)llroundl(((long double)next_second + pps_offset) * (long double)sys_freq);
 
@@ -815,15 +797,14 @@ int main(int argc, char* argv[])
             const int64_t err_ticks = (int64_t)(s2 - (next_ticks + sys_freq));
             uint64_t card_now;
             skiq_read_curr_sys_timestamp(card, &card_now);
-            const long double host_diff =
-                time_diff(sys_ticks_to_time(card_now, sys_freq), vrt_time_now());
+            const long double host_diff = time_diff(sys_ticks_to_time(card_now, sys_freq), vrt_time_now());
             if (std::llabs(err_ticks) < (int64_t)(sys_freq / 50000) and fabsl(host_diff) < 0.5L) {
                 synced                 = true;
                 pps_calibration_second = (uint32_t)next_second;
                 sync_edge_rf           = rf;
                 sync_edge_sys          = s2;
-                printf("Info: clock set on PPS edge of second %" PRIi64
-                       ", verified on the next edge (%+" PRIi64 " ticks, card - host %+.3f ms)\n",
+                printf("Info: clock set on PPS edge of second %" PRIi64 ", verified on the next edge (%+" PRIi64
+                       " ticks, card - host %+.3f ms)\n",
                        next_second, err_ticks, (double)host_diff * 1e3);
             } else {
                 fprintf(stderr,
@@ -842,19 +823,19 @@ int main(int argc, char* argv[])
     uint64_t epiq_timestamp;
     skiq_read_curr_sys_timestamp(card, &epiq_timestamp);
     struct vrt_time_ps host_now = vrt_time_now();
-    std::cout << boost::format("Epiq Device time right now: %.6f seconds\n")
-                     % ((double)epiq_timestamp / (double)sys_freq);
-    std::cout << boost::format("PC Clock time:              %.6f seconds\n")
-                     % ((double)host_now.seconds + (double)host_now.frac_ps / 1e12);
+    std::cout << boost::format("Epiq Device time right now: %.6f seconds\n") %
+                     ((double)epiq_timestamp / (double)sys_freq);
+    std::cout << boost::format("PC Clock time:              %.6f seconds\n") %
+                     ((double)host_now.seconds + (double)host_now.frac_ps / 1e12);
     step_done("card configured");
 
     /*********************************** ZeroMQ ***********************************/
 
     // Sockets are set up only now, once the card is ready, so clients don't
     // connect to a stream that has not started yet.
-    void* context = zmq_ctx_new();
+    void *context = zmq_ctx_new();
 
-    auto zmq_fail = [&](const char* what, const std::string& endpoint) {
+    auto zmq_fail = [&](const char *what, const std::string &endpoint) {
         fprintf(stderr, "Error: unable to %s %s: %s\n", what, endpoint.c_str(), zmq_strerror(errno));
         release_card();
         return EXIT_FAILURE;
@@ -862,24 +843,23 @@ int main(int argc, char* argv[])
 
     // Like the other tools: the data port follows --port or --instance, the
     // control and TX ports are at fixed offsets from it.
-    const uint16_t main_port =
-        vm.count("port") > 0 ? port : (uint16_t)(DEFAULT_MAIN_PORT + MAX_CHANNELS * instance);
+    const uint16_t main_port = vm.count("port") > 0 ? port : (uint16_t)(DEFAULT_MAIN_PORT + MAX_CHANNELS * instance);
     printf("Info: VRT ZMQ data port %u, control port %u%s\n", main_port, main_port + 200,
            enable_tx ? (", TX port " + std::to_string(main_port + 400)).c_str() : "");
 
-    void* zmq_server   = zmq_socket(context, ZMQ_PUB);
+    void *zmq_server     = zmq_socket(context, ZMQ_PUB);
     std::string endpoint = "tcp://*:" + std::to_string(main_port);
     zmq_setsockopt(zmq_server, ZMQ_SNDHWM, &hwm, sizeof hwm);
     if (zmq_bind(zmq_server, endpoint.c_str()) != 0)
         return zmq_fail("bind", endpoint);
 
-    void* zmq_control = zmq_socket(context, ZMQ_SUB);
+    void *zmq_control = zmq_socket(context, ZMQ_SUB);
     endpoint          = "tcp://*:" + std::to_string(main_port + 200);
     if (zmq_bind(zmq_control, endpoint.c_str()) != 0)
         return zmq_fail("bind", endpoint);
     zmq_setsockopt(zmq_control, ZMQ_SUBSCRIBE, "", 0);
 
-    void* zmq_transmit = NULL;
+    void *zmq_transmit = NULL;
     if (enable_tx) {
         zmq_transmit = zmq_socket(context, ZMQ_SUB);
         endpoint     = "tcp://*:" + std::to_string(main_port + 400);
@@ -890,7 +870,7 @@ int main(int argc, char* argv[])
         zmq_setsockopt(zmq_transmit, ZMQ_RCVTIMEO, &timeout_ms, sizeof timeout_ms);
     }
 
-    void* merge_zmq = NULL;
+    void *merge_zmq = NULL;
     if (merge) {
         merge_zmq = zmq_socket(context, ZMQ_SUB);
         endpoint  = "tcp://" + merge_address + ":" + std::to_string(merge_port);
@@ -909,13 +889,13 @@ int main(int argc, char* argv[])
 
     // packet assembly buffer
     static int16_t packet_samples[2 * VRT_SAMPLES_PER_PACKET];
-    uint32_t packet_fill     = 0; // samples in packet_samples
-    uint64_t packet_first_rf = 0; // RF timestamp of the first sample in packet_samples
+    uint32_t packet_fill     = 0;  // samples in packet_samples
+    uint64_t packet_first_rf = 0;  // RF timestamp of the first sample in packet_samples
 
     // timestamp anchor: absolute time of the sample with RF timestamp anchor_rf
     bool anchored                  = false;
-    bool resync_pending            = false; // re-anchor after retune (expected slip)
-    uint32_t resync_blocks_left    = 0;     // blocks in which the slip may still settle
+    bool resync_pending            = false;  // re-anchor after retune (expected slip)
+    uint32_t resync_blocks_left    = 0;      // blocks in which the slip may still settle
     uint64_t anchor_rf             = 0;
     struct vrt_time_ps anchor_time = {0, 0};
     uint64_t expected_rf           = 0;
@@ -926,26 +906,26 @@ int main(int argc, char* argv[])
     double stream_rate = actual_sample_rate;
 
     // PPS monitoring (--pps)
-    vrt_pps_rate pps_rate;                    // clock rate, fitted over the last edges
-    bool pps_have_edge               = false; // last accepted edge below is valid
-    uint64_t pps_edge_sys            = 0;
-    uint64_t pps_edge_rf             = 0;
-    uint64_t pps_stale_rf            = 0;     // edges with an unusable RF timestamp
-    int64_t pps_edge_second          = 0;
-    uint64_t pps_last_read_sys       = 0;     // last edge read (accepted or not)
-    bool pps_present                 = use_pps;
-    uint64_t pps_slip_sys            = 0;     // RF timestamps latched before this are stale
-    double clock_ppm                 = 0;     // card clock rate error against the PPS
-    bool clock_ppm_valid             = false;
-    bool pps_tracking                = false; // timestamps follow the PPS (--pps-track)
-    bool anchor_from_sys             = true;  // anchor taken from a block system timestamp
-    long double sys_anchor_bias      = 0;     // its measured time error (s)
-    const long double PPS_TRACK_TAU       = 30.0;  // s, to steer out a residual
-    const long double PPS_TRACK_MAX_SLEW  = 10e-6; // s, larger residuals are stepped
-    bool have_timestamp_adjustment   = false;
-    int64_t timestamp_adjustment_ps  = 0;     // stream time - PPS time at the last edge
+    vrt_pps_rate pps_rate;                         // clock rate, fitted over the last edges
+    bool pps_have_edge                   = false;  // last accepted edge below is valid
+    uint64_t pps_edge_sys                = 0;
+    uint64_t pps_edge_rf                 = 0;
+    uint64_t pps_stale_rf                = 0;      // edges with an unusable RF timestamp
+    int64_t pps_edge_second              = 0;
+    uint64_t pps_last_read_sys           = 0;      // last edge read (accepted or not)
+    bool pps_present                     = use_pps;
+    uint64_t pps_slip_sys                = 0;      // RF timestamps latched before this are stale
+    double clock_ppm                     = 0;      // card clock rate error against the PPS
+    bool clock_ppm_valid                 = false;
+    bool pps_tracking                    = false;  // timestamps follow the PPS (--pps-track)
+    bool anchor_from_sys                 = true;   // anchor taken from a block system timestamp
+    long double sys_anchor_bias          = 0;      // its measured time error (s)
+    const long double PPS_TRACK_TAU      = 30.0;   // s, to steer out a residual
+    const long double PPS_TRACK_MAX_SLEW = 10e-6;  // s, larger residuals are stepped
+    bool have_timestamp_adjustment       = false;
+    int64_t timestamp_adjustment_ps      = 0;      // stream time - PPS time at the last edge
     uint64_t pps_edges = 0, pps_glitches = 0, pps_losses = 0;
-    int64_t max_abs_adjustment_ps    = 0;
+    int64_t max_abs_adjustment_ps = 0;
 
     uint32_t frame_count = 0;
 
@@ -997,8 +977,7 @@ int main(int argc, char* argv[])
         status = skiq_start_rx_streaming(card, curr_rx_hdl);
     }
     if (status != 0) {
-        fprintf(stderr, "Error: receive streaming failed to start with status code %" PRIi32 "\n",
-                status);
+        fprintf(stderr, "Error: receive streaming failed to start with status code %" PRIi32 "\n", status);
         stop_signal_called = true;
     } else {
         printf("Info: streaming started %.2f s after startup\n", seconds_since(startup_time));
@@ -1033,24 +1012,21 @@ int main(int argc, char* argv[])
     auto sys_time = [&](uint64_t sys) {
         if (pps_tracking and pps_have_edge) {
             const long double ticks_per_s = (long double)sys_freq * (1.0L + clock_ppm * 1e-6L);
-            return time_add_seconds(
-                time_add_seconds({pps_edge_second, 0}, (long double)pps_offset),
-                (long double)(int64_t)(sys - pps_edge_sys) / ticks_per_s - sys_anchor_bias);
+            return time_add_seconds(time_add_seconds({pps_edge_second, 0}, (long double)pps_offset),
+                                    (long double)(int64_t)(sys - pps_edge_sys) / ticks_per_s - sys_anchor_bias);
         }
         return sys_ticks_to_time(sys, sys_freq);
     };
 
     // sample rate of the stream (in samples per PPS second) without steering
-    auto pps_base_rate = [&]() {
-        return actual_sample_rate * (clock_ppm_valid ? 1.0 + clock_ppm * 1e-6 : 1.0);
-    };
+    auto pps_base_rate = [&]() { return actual_sample_rate * (clock_ppm_valid ? 1.0 + clock_ppm * 1e-6 : 1.0); };
 
     // Process a PPS edge latched at system timestamp sys and RF timestamp rf.
     auto handle_pps_edge = [&](uint64_t rf, uint64_t sys) {
         pps_last_read_sys = sys;
 
         int64_t second;
-        int64_t k = 0; // seconds since the previous edge
+        int64_t k = 0;  // seconds since the previous edge
         if (pps_have_edge) {
             // must be a whole number of seconds after the previous edge
             const int64_t dsys = (int64_t)(sys - pps_edge_sys);
@@ -1081,8 +1057,7 @@ int main(int argc, char* argv[])
             clock_ppm_valid = true;
         }
 
-        const struct vrt_time_ps edge_time =
-            time_add_seconds({second, 0}, (long double)pps_offset);
+        const struct vrt_time_ps edge_time = time_add_seconds({second, 0}, (long double)pps_offset);
 
         // The RF timestamp is latched in the sample clock domain: a short or
         // noisy PPS pulse can be missed there while the system timestamp
@@ -1091,8 +1066,8 @@ int main(int argc, char* argv[])
         // previous edge (which must be after any timestamp slip).
         bool rf_latch_ok = pps_have_edge and pps_edge_sys > pps_slip_sys;
         if (rf_latch_ok) {
-            const long double expected = (long double)k * (long double)actual_sample_rate
-                                         * (1.0L + (clock_ppm_valid ? clock_ppm * 1e-6L : 0.0L));
+            const long double expected = (long double)k * (long double)actual_sample_rate *
+                                         (1.0L + (clock_ppm_valid ? clock_ppm * 1e-6L : 0.0L));
             const long double drf      = (long double)(int64_t)(rf - pps_edge_rf);
             if (fabsl(drf - expected) > 2.0L + expected * 20e-6L) {
                 rf_latch_ok = false;
@@ -1106,18 +1081,15 @@ int main(int argc, char* argv[])
 
         // The RF timestamp latched at the edge is only usable if it is from
         // the current RF timestamp epoch (no retune since).
-        if (rf_latch_ok and anchored and not resync_pending and resync_blocks_left == 0
-            and sys > pps_slip_sys) {
+        if (rf_latch_ok and anchored and not resync_pending and resync_blocks_left == 0 and sys > pps_slip_sys) {
             // stream time - PPS time at the edge (positive: ahead)
             // The latched RF timestamp is the sample period the edge fell in;
             // on average the edge is in the middle of it.
-            const struct vrt_time_ps model_time =
-                time_add_seconds(packet_time(rf), 0.5L / (long double)stream_rate);
-            const long double residual = time_diff(model_time, edge_time);
-            timestamp_adjustment_ps   = (int64_t)llroundl(residual * (long double)VRT_PS_PER_SECOND);
-            have_timestamp_adjustment = true;
-            max_abs_adjustment_ps =
-                std::max(max_abs_adjustment_ps, (int64_t)std::llabs(timestamp_adjustment_ps));
+            const struct vrt_time_ps model_time = time_add_seconds(packet_time(rf), 0.5L / (long double)stream_rate);
+            const long double residual          = time_diff(model_time, edge_time);
+            timestamp_adjustment_ps             = (int64_t)llroundl(residual * (long double)VRT_PS_PER_SECOND);
+            have_timestamp_adjustment           = true;
+            max_abs_adjustment_ps = std::max(max_abs_adjustment_ps, (int64_t)std::llabs(timestamp_adjustment_ps));
 
             if (pps_track) {
                 // the time error of an anchor taken from a block system timestamp
@@ -1129,17 +1101,15 @@ int main(int argc, char* argv[])
                 // sample, so instead of re-anchoring on every edge (steps of up
                 // to a sample) the residual is removed by steering the rate
                 // over PPS_TRACK_TAU seconds; only a large error is stepped.
-                const long double max_residual =
-                    std::max(PPS_TRACK_MAX_SLEW, 4.0L / (long double)actual_sample_rate);
-                long double remaining = residual;
+                const long double max_residual = std::max(PPS_TRACK_MAX_SLEW, 4.0L / (long double)actual_sample_rate);
+                long double remaining          = residual;
                 if (not pps_tracking or fabsl(residual) > max_residual) {
                     printf("Info: timestamps %s the PPS (step of %+.3f us)\n",
-                           pps_tracking ? "re-aligned to" : "now follow",
-                           (double)(-residual * 1e6L));
+                           pps_tracking ? "re-aligned to" : "now follow", (double)(-residual * 1e6L));
                     anchor_time = time_add_seconds(edge_time, -0.5L / (long double)stream_rate);
                     remaining   = 0;
                 } else {
-                    anchor_time = packet_time(rf); // continuous
+                    anchor_time = packet_time(rf);  // continuous
                 }
                 anchor_rf    = rf;
                 stream_rate  = pps_base_rate() * (double)(1.0L + remaining / PPS_TRACK_TAU);
@@ -1185,17 +1155,16 @@ int main(int argc, char* argv[])
 
     // Add samples (or zeros if src is NULL) starting at RF timestamp rf to
     // the packet being assembled, sending packets as they fill up.
-    auto append_samples = [&](const int16_t* src, uint32_t count, uint64_t rf) {
+    auto append_samples = [&](const int16_t *src, uint32_t count, uint64_t rf) {
         uint32_t done = 0;
         while (done < count) {
             if (packet_fill == 0)
                 packet_first_rf = rf + done;
-            const uint32_t n =
-                std::min(count - done, (uint32_t)VRT_SAMPLES_PER_PACKET - packet_fill);
+            const uint32_t n = std::min(count - done, (uint32_t)VRT_SAMPLES_PER_PACKET - packet_fill);
             if (src) {
                 // 12 bit ADC samples (sign extended) to 16 bit full scale
-                int16_t* dst       = &packet_samples[2 * packet_fill];
-                const int16_t* in  = &src[2 * done];
+                int16_t *dst      = &packet_samples[2 * packet_fill];
+                const int16_t *in = &src[2 * done];
                 for (uint32_t i = 0; i < 2 * n; i++)
                     dst[i] = (int16_t)(in[i] * SIDEKIQ_SAMPLE_SCALE);
             } else
@@ -1216,10 +1185,9 @@ int main(int argc, char* argv[])
 
     bool first_frame = true;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
 
-        skiq_rx_block_t* p_rx_block;
+        skiq_rx_block_t *p_rx_block;
         uint32_t len;
 
         skiq_rx_status_t rx_status = skiq_receive(card, &curr_rx_hdl, &p_rx_block, &len);
@@ -1230,11 +1198,10 @@ int main(int argc, char* argv[])
             uint32_t num_rx_samps        = len / 4 - SKIQ_RX_HEADER_SIZE_IN_WORDS;
             const uint64_t rf_timestamp  = p_rx_block->rf_timestamp;
             const uint64_t sys_timestamp = p_rx_block->sys_timestamp;
-            const int16_t* samples       = (const int16_t*)(const void*)p_rx_block->data;
+            const int16_t *samples       = (const int16_t *)(const void *)p_rx_block->data;
             if (packed) {
-                num_rx_samps = std::min((uint32_t)SKIQ_NUM_PACKED_SAMPLES_IN_BLOCK(num_rx_samps),
-                                        block_samples);
-                unpack_iq((const void*)p_rx_block->data, unpacked_iq.data(), num_rx_samps);
+                num_rx_samps = std::min((uint32_t)SKIQ_NUM_PACKED_SAMPLES_IN_BLOCK(num_rx_samps), block_samples);
+                unpack_iq((const void *)p_rx_block->data, unpacked_iq.data(), num_rx_samps);
                 samples = unpacked_iq.data();
             }
 
@@ -1250,8 +1217,7 @@ int main(int argc, char* argv[])
 
             bool reanchor = not anchored or resync_pending;
 
-            if (anchored and not resync_pending and rf_timestamp != expected_rf
-                and resync_blocks_left > 0) {
+            if (anchored and not resync_pending and rf_timestamp != expected_rf and resync_blocks_left > 0) {
                 // the RF timestamp is still settling after a retune
                 packet_fill = 0;
                 reanchor    = true;
@@ -1294,16 +1260,14 @@ int main(int argc, char* argv[])
             // the RF timestamp and the time of the block system timestamp,
             // which runs from the same oscillator but never pauses.
             if (anchored and not reanchor) {
-                const long double slip =
-                    time_diff(sys_time(sys_timestamp), packet_time(rf_timestamp));
+                const long double slip = time_diff(sys_time(sys_timestamp), packet_time(rf_timestamp));
                 if (fabsl(slip) > MAX_TIMESTAMP_SLIP) {
-                    printf("Info: RF timestamp slipped by %+.3f ms, re-anchoring timestamps\n",
-                           (double)(slip * 1e3L));
+                    printf("Info: RF timestamp slipped by %+.3f ms, re-anchoring timestamps\n", (double)(slip * 1e3L));
                     if (packet_fill > 0) {
                         packet_fill = 0;
                         frame_count++;
                     }
-                    pps_slip_sys = sys_timestamp; // RF timestamps latched before are stale
+                    pps_slip_sys = sys_timestamp;  // RF timestamps latched before are stale
                     reanchor     = true;
                 }
             }
@@ -1319,11 +1283,11 @@ int main(int argc, char* argv[])
                     resync_blocks_left = RETUNE_SETTLE_BLOCKS;
                 }
 
-                anchor_rf      = rf_timestamp;
-                anchor_time    = sys_time(sys_timestamp);
+                anchor_rf       = rf_timestamp;
+                anchor_time     = sys_time(sys_timestamp);
                 anchor_from_sys = true;
-                anchored       = true;
-                resync_pending = false;
+                anchored        = true;
+                resync_pending  = false;
             }
 
             expected_rf    = rf_timestamp + num_rx_samps;
@@ -1332,8 +1296,8 @@ int main(int argc, char* argv[])
 
             if (first_frame) {
                 struct vrt_time_ps t = packet_time(rf_timestamp);
-                std::cout << boost::format("First frame: %u samples, %u full secs, %.09f frac secs")
-                                 % num_rx_samps % t.seconds % ((double)t.frac_ps / 1e12)
+                std::cout << boost::format("First frame: %u samples, %u full secs, %.09f frac secs") % num_rx_samps %
+                                 t.seconds % ((double)t.frac_ps / 1e12)
                           << std::endl;
                 if (int_second) {
                     // the first sample should be the one at the start edge
@@ -1386,20 +1350,19 @@ int main(int argc, char* argv[])
         // PPS: poll for new edges (the card latches the timestamps at each
         // one). Reading them takes milliseconds over USB, so only poll once
         // the next edge is due (by the card clock), then every 100 ms.
-        const bool pps_edge_due = not pps_have_edge or last_block_sys == 0
-                                  or last_block_sys > pps_edge_sys + sys_freq + sys_freq / 100;
+        const bool pps_edge_due =
+            not pps_have_edge or last_block_sys == 0 or last_block_sys > pps_edge_sys + sys_freq + sys_freq / 100;
         if (use_pps and pps_edge_due and now - last_pps_poll > std::chrono::milliseconds(100)) {
             last_pps_poll = now;
             uint64_t edge_rf, edge_sys;
-            if (skiq_read_last_1pps_timestamp(card, &edge_rf, &edge_sys) == 0
-                and edge_sys != pps_last_read_sys) {
+            if (skiq_read_last_1pps_timestamp(card, &edge_rf, &edge_sys) == 0 and edge_sys != pps_last_read_sys) {
                 last_pps_seen = now;
                 handle_pps_edge(edge_rf, edge_sys);
             }
             if (pps_present and now - last_pps_seen > std::chrono::milliseconds(1500)) {
                 pps_present = false;
                 pps_losses++;
-                pps_rate.reset(); // measure again from the edges after the gap
+                pps_rate.reset();  // measure again from the edges after the gap
                 if (pps_tracking and anchored) {
                     // stop steering; continue at the measured clock rate
                     anchor_time = packet_time(last_block_rf);
@@ -1439,10 +1402,10 @@ int main(int argc, char* argv[])
 
             pc.if_context.context_field_change_indicator = context_changed;
 
-            pc.fields.stream_id                         = p.fields.stream_id;
-            pc.if_context.bandwidth                     = actual_bandwidth;
-            pc.if_context.sample_rate                   = actual_sample_rate;
-            pc.if_context.rf_reference_frequency        = freq;
+            pc.fields.stream_id                  = p.fields.stream_id;
+            pc.if_context.bandwidth              = actual_bandwidth;
+            pc.if_context.sample_rate            = actual_sample_rate;
+            pc.if_context.rf_reference_frequency = freq;
             // LO error measured against the PPS (true RF frequency = freq +
             // offset): the LO and the system timestamp run from the same
             // oscillator. Only sent while there is a measurement over a full
@@ -1452,10 +1415,10 @@ int main(int argc, char* argv[])
                 pc.if_context.has.rf_reference_frequency_offset = true;
                 pc.if_context.rf_reference_frequency_offset     = clock_ppm * 1e-6 * freq;
             }
-            pc.if_context.if_reference_frequency        = if_freq; // 0 for Zero-IF
-            pc.if_context.if_band_offset                = 0;
-            pc.if_context.gain.stage1                   = gain_index;
-            pc.if_context.gain.stage2                   = 0;
+            pc.if_context.if_reference_frequency = if_freq;  // 0 for Zero-IF
+            pc.if_context.if_band_offset         = 0;
+            pc.if_context.gain.stage1            = gain_index;
+            pc.if_context.gain.stage2            = 0;
 
             pc.if_context.state_and_event_indicators.has.reference_lock = true;
             pc.if_context.state_and_event_indicators.reference_lock     = (ref == "external");
@@ -1478,8 +1441,7 @@ int main(int argc, char* argv[])
             }
 
             pc.if_context.state_and_event_indicators.has.agc_or_mgc = true;
-            pc.if_context.state_and_event_indicators.agc_or_mgc =
-                manual_gain ? VRT_AOM_MGC : VRT_AOM_AGC;
+            pc.if_context.state_and_event_indicators.agc_or_mgc     = manual_gain ? VRT_AOM_MGC : VRT_AOM_AGC;
 
             pc.if_context.state_and_event_indicators.has.over_range = true;
             pc.if_context.state_and_event_indicators.over_range     = overload_since_context;
@@ -1489,7 +1451,7 @@ int main(int argc, char* argv[])
 
             static uint32_t context_buffer[VRT_DATA_PACKET_SIZE];
             pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-            int32_t rv = vrt_write_packet(&pc, context_buffer, VRT_DATA_PACKET_SIZE, true);
+            int32_t rv             = vrt_write_packet(&pc, context_buffer, VRT_DATA_PACKET_SIZE, true);
             if (rv < 0) {
                 fprintf(stderr, "Failed to write context packet: %s\n", vrt_string_error(rv));
             } else {
@@ -1534,31 +1496,27 @@ int main(int argc, char* argv[])
                     offset += rv;
                     rv = vrt_read_fields(&h, control_buffer + offset, size - offset, &f, true);
                     if (rv < 0) {
-                        fprintf(stderr, "Failed to parse control fields section: %s\n",
-                                vrt_string_error(rv));
+                        fprintf(stderr, "Failed to parse control fields section: %s\n", vrt_string_error(rv));
                     } else {
                         offset += rv;
                         rv = vrt_read_if_context(control_buffer + offset, size - offset, &c, true);
                         if (rv < 0) {
-                            fprintf(stderr, "Failed to parse control IF context section: %s\n",
-                                    vrt_string_error(rv));
+                            fprintf(stderr, "Failed to parse control IF context section: %s\n", vrt_string_error(rv));
                         } else {
                             if (c.has.rf_reference_frequency) {
                                 double new_freq = (double)round(c.rf_reference_frequency);
-                                std::cout << boost::format("    Setting RX Freq: %f MHz...")
-                                                 % (new_freq / 1e6)
+                                std::cout << boost::format("    Setting RX Freq: %f MHz...") % (new_freq / 1e6)
                                           << std::endl;
                                 status = skiq_write_rx_LO_freq(card, curr_rx_hdl, (uint64_t)new_freq);
                                 if (status != 0) {
-                                    fprintf(stderr, "Error: failed to set Rx LO freq (status %" PRIi32 ")\n",
-                                            status);
+                                    fprintf(stderr, "Error: failed to set Rx LO freq (status %" PRIi32 ")\n", status);
                                 } else {
                                     freq = new_freq;
                                 }
                                 // retuning slips the RF timestamp, also the
                                 // one latched at PPS edges before now
                                 skiq_read_curr_sys_timestamp(card, &pps_slip_sys);
-                                resync_pending = true;
+                                resync_pending  = true;
                                 context_changed = true;
                             }
                             if (c.has.gain) {
@@ -1570,8 +1528,7 @@ int main(int argc, char* argv[])
                                         skiq_write_rx_gain_mode(card, curr_rx_hdl, skiq_rx_gain_manual);
                                     status = skiq_write_rx_gain(card, curr_rx_hdl, new_gain);
                                     if (status != 0) {
-                                        fprintf(stderr, "Error: failed to set gain index to %" PRIu8 "\n",
-                                                new_gain);
+                                        fprintf(stderr, "Error: failed to set gain index to %" PRIu8 "\n", new_gain);
                                     } else {
                                         manual_gain = true;
                                         rx_gain     = new_gain;
@@ -1592,13 +1549,12 @@ int main(int argc, char* argv[])
             const double dt = std::chrono::duration<double>(now - last_update).count();
             const double n  = 2.0 * (double)std::max<uint64_t>(progress_samps, 1);
             std::cout << boost::format("\t%.6f Msps, peak %5.1f dBFS, rms %5.1f dBFS, "
-                                       "%.2f%% clip, over-range blocks %u, gaps %u")
-                             % ((double)progress_samps / dt / 1e6)
-                             % (20 * log10(std::max<double>(progress_peak, 1) / SIDEKIQ_FULL_SCALE))
-                             % (10 * log10(std::max(progress_sum_sq / n, 1e-3)
-                                           / (SIDEKIQ_FULL_SCALE * SIDEKIQ_FULL_SCALE)))
-                             % (100.0 * (double)progress_clipped / n) % num_overload_blocks
-                             % num_gaps;
+                                       "%.2f%% clip, over-range blocks %u, gaps %u") %
+                             ((double)progress_samps / dt / 1e6) %
+                             (20 * log10(std::max<double>(progress_peak, 1) / SIDEKIQ_FULL_SCALE)) %
+                             (10 *
+                              log10(std::max(progress_sum_sq / n, 1e-3) / (SIDEKIQ_FULL_SCALE * SIDEKIQ_FULL_SCALE))) %
+                             (100.0 * (double)progress_clipped / n) % num_overload_blocks % num_gaps;
             if (use_pps) {
                 std::cout << (pps_present ? ", PPS ok" : ", PPS lost");
                 if (clock_ppm_valid)
@@ -1630,23 +1586,21 @@ int main(int argc, char* argv[])
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<double>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<double>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double avg_rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (avg_rate / 1e6) << " Msps" << std::endl;
         std::cout << boost::format("Discontinuities: %u (%u samples lost), overruns: %u, "
-                                   "over-range blocks: %u")
-                         % num_gaps % num_lost_samps % num_overruns % num_overload_blocks
+                                   "over-range blocks: %u") %
+                         num_gaps % num_lost_samps % num_overruns % num_overload_blocks
                   << std::endl;
         if (use_pps) {
             std::cout << boost::format("PPS: %u edges, %u ignored, %u with stale RF timestamp, "
-                                       "lost %u times, max |timestamp adjustment| %.0f ns")
-                             % pps_edges % pps_glitches % pps_stale_rf % pps_losses
-                             % ((double)max_abs_adjustment_ps / 1e3);
+                                       "lost %u times, max |timestamp adjustment| %.0f ns") %
+                             pps_edges % pps_glitches % pps_stale_rf % pps_losses %
+                             ((double)max_abs_adjustment_ps / 1e3);
             if (clock_ppm_valid)
                 std::cout << boost::format(", clock %+.3f ppm") % clock_ppm;
             std::cout << std::endl;
@@ -1658,7 +1612,7 @@ int main(int argc, char* argv[])
 
     // don't block on exit for messages a slow subscriber has not taken yet
     int linger = 0;
-    for (void* s : {zmq_server, zmq_control, zmq_transmit, merge_zmq}) {
+    for (void *s : {zmq_server, zmq_control, zmq_transmit, merge_zmq}) {
         if (s) {
             zmq_setsockopt(s, ZMQ_LINGER, &linger, sizeof linger);
             zmq_close(s);

@@ -50,9 +50,9 @@ namespace po = boost::program_options;
 static const unsigned SYNC_NUM_BUFFERS    = 64;
 static const unsigned SYNC_NUM_TRANSFERS  = 16;
 static const unsigned SYNC_BUFFER_SAMPLES = 16384;
-static const unsigned SYNC_STREAM_TIMEOUT = 3500; // ms, underlying USB stream
-static const unsigned READ_TIMEOUT_MS     = 500;  // ms, one bladerf_sync_rx()
-static const unsigned STALL_TIMEOUT_MS    = 5000; // no samples at all for this long: give up
+static const unsigned SYNC_STREAM_TIMEOUT = 3500;  // ms, underlying USB stream
+static const unsigned READ_TIMEOUT_MS     = 500;   // ms, one bladerf_sync_rx()
+static const unsigned STALL_TIMEOUT_MS    = 5000;  // no samples at all for this long: give up
 
 // Seconds of samples that the queue between the reader and the main loop holds.
 static const double QUEUE_SECONDS = 0.25;
@@ -65,7 +65,7 @@ static void sig_int_handler(int)
 
 // Same output as vrt_rx_print_progress() in vrt-rx-queue.h, but with the
 // full-scale value of the samples as a parameter: with --raw they are 12-bit.
-static void print_progress(double rate, unsigned channel, const int16_t* iq, size_t num_samps, double datatype_max)
+static void print_progress(double rate, unsigned channel, const int16_t *iq, size_t num_samps, double datatype_max)
 {
     double max_iq    = 0;
     uint32_t clip_iq = 0;
@@ -79,12 +79,12 @@ static void print_progress(double rate, unsigned channel, const int16_t* iq, siz
     }
 
     printf("\t%.6f Msps, CH%u: %3.0f dBFS (%2.0f/%d bits), %2.0f%% clip. \n", rate / 1e6, channel,
-        20 * std::log10(max_iq / datatype_max), std::ceil(std::log2(max_iq) + 1),
-        (int)std::ceil(std::log2(datatype_max) + 1), 100.0 * clip_iq / num_samps);
+           20 * std::log10(max_iq / datatype_max), std::ceil(std::log2(max_iq) + 1),
+           (int)std::ceil(std::log2(datatype_max) + 1), 100.0 * clip_iq / num_samps);
     fflush(stdout);
 }
 
-static bool check(int status, const char* what)
+static bool check(int status, const char *what)
 {
     if (status != 0) {
         fprintf(stderr, "%s failed: %s (%d)\n", what, bladerf_strerror(status), status);
@@ -93,22 +93,22 @@ static bool check(int status, const char* what)
     return true;
 }
 
-static double range_min(const struct bladerf_range* r)
+static double range_min(const struct bladerf_range *r)
 {
     return (double)r->min * (r->scale != 0 ? r->scale : 1.0);
 }
 
-static double range_max(const struct bladerf_range* r)
+static double range_max(const struct bladerf_range *r)
 {
     return (double)r->max * (r->scale != 0 ? r->scale : 1.0);
 }
 
-static bool parse_list(const std::string& text, std::vector<double>* out)
+static bool parse_list(const std::string &text, std::vector<double> *out)
 {
     std::vector<std::string> parts;
     boost::split(parts, text, boost::is_any_of(","));
     out->clear();
-    for (auto& part : parts) {
+    for (auto &part : parts) {
         boost::trim(part);
         try {
             size_t used = 0;
@@ -124,7 +124,7 @@ static bool parse_list(const std::string& text, std::vector<double>* out)
 
 static void list_devices()
 {
-    struct bladerf_devinfo* list = nullptr;
+    struct bladerf_devinfo *list = nullptr;
     const int n                  = bladerf_get_device_list(&list);
 
     if (n == BLADERF_ERR_NODEV or n == 0) {
@@ -138,15 +138,15 @@ static void list_devices()
 
     for (int i = 0; i < n; i++) {
         printf("%d: serial %s, %s, USB bus %u address %u, backend %s, instance %u\n", i, list[i].serial,
-            list[i].product, list[i].usb_bus, list[i].usb_addr, bladerf_backend_str(list[i].backend),
-            list[i].instance);
+               list[i].product, list[i].usb_bus, list[i].usb_addr, bladerf_backend_str(list[i].backend),
+               list[i].instance);
     }
     bladerf_free_device_list(list);
 }
 
 // Configure the gain of one channel. Manual gain is set explicitly: the
 // bladeRF 2.0 powers up in AGC, where a gain setting would be overridden.
-static bool configure_gain(struct bladerf* dev, bladerf_channel ch, bool agc, double gain_db, double* actual)
+static bool configure_gain(struct bladerf *dev, bladerf_channel ch, bool agc, double gain_db, double *actual)
 {
     int status;
 
@@ -160,12 +160,12 @@ static bool configure_gain(struct bladerf* dev, bladerf_channel ch, bool agc, do
         if (status != 0 and status != BLADERF_ERR_UNSUPPORTED and not check(status, "bladerf_set_gain_mode(MGC)"))
             return false;
 
-        const struct bladerf_range* range = nullptr;
+        const struct bladerf_range *range = nullptr;
         if (bladerf_get_gain_range(dev, ch, &range) == 0 and range != nullptr) {
             const double clamped = std::min(std::max(gain_db, range_min(range)), range_max(range));
             if (clamped != gain_db)
-                fprintf(stderr, "Warning: gain %.1f dB is outside the range %.0f to %.0f dB, using %.1f dB.\n",
-                    gain_db, range_min(range), range_max(range), clamped);
+                fprintf(stderr, "Warning: gain %.1f dB is outside the range %.0f to %.0f dB, using %.1f dB.\n", gain_db,
+                        range_min(range), range_max(range), clamped);
             gain_db = clamped;
         }
         if (not check(bladerf_set_gain(dev, ch, (bladerf_gain)std::lround(gain_db)), "bladerf_set_gain"))
@@ -193,22 +193,22 @@ static bool configure_gain(struct bladerf* dev, bladerf_channel ch, bool agc, do
 
 // State shared by the reader thread and the main loop.
 struct bladerf_reader {
-    struct bladerf* dev = nullptr;
-    std::vector<vrt_rx_queue*> queues; // one per VRT stream
-    std::vector<unsigned> position;    // per stream: channel position in the hardware sample layout
-    unsigned layout_channels = 1;      // 1 (x1) or 2 (x2)
+    struct bladerf *dev = nullptr;
+    std::vector<vrt_rx_queue *> queues;  // one per VRT stream
+    std::vector<unsigned> position;      // per stream: channel position in the hardware sample layout
+    unsigned layout_channels = 1;        // 1 (x1) or 2 (x2)
     unsigned read_samples    = SYNC_BUFFER_SAMPLES;
     bool scale_to_16bit      = true;
 
     std::atomic<bool> stop{false};
     std::atomic<bool> failed{false};
-    std::atomic<uint64_t> overruns{0};      // reads that reported an overrun
-    std::atomic<uint64_t> gap_events{0};    // timestamp jumps
-    std::atomic<uint64_t> frames_read{0};   // frames (samples per channel) received
-    std::atomic<uint64_t> frames_missed{0}; // frames lost, from the timestamp jumps
+    std::atomic<uint64_t> overruns{0};       // reads that reported an overrun
+    std::atomic<uint64_t> gap_events{0};     // timestamp jumps
+    std::atomic<uint64_t> frames_read{0};    // frames (samples per channel) received
+    std::atomic<uint64_t> frames_missed{0};  // frames lost, from the timestamp jumps
 };
 
-static void reader_thread(bladerf_reader* r)
+static void reader_thread(bladerf_reader *r)
 {
     const unsigned nch   = r->layout_channels;
     const size_t frames  = r->read_samples / nch;
@@ -265,7 +265,7 @@ static void reader_thread(bladerf_reader* r)
                 r->frames_missed += dropped;
             } else if (meta.timestamp < expected_ts and not warned_backward) {
                 fprintf(stderr, "Warning: bladeRF timestamp went backwards (%llu, expected %llu).\n",
-                    (unsigned long long)meta.timestamp, (unsigned long long)expected_ts);
+                        (unsigned long long)meta.timestamp, (unsigned long long)expected_ts);
                 warned_backward = true;
             }
         }
@@ -277,12 +277,12 @@ static void reader_thread(bladerf_reader* r)
         // 16-bit full scale that the VRT clients expect.
         const size_t stride = 2 * (size_t)nch;
         for (size_t s = 0; s < streams; s++) {
-            const int16_t* in = raw.data() + 2 * (size_t)r->position[s];
-            int16_t* out      = chan[s].data();
+            const int16_t *in = raw.data() + 2 * (size_t)r->position[s];
+            int16_t *out      = chan[s].data();
             if (r->scale_to_16bit) {
                 for (size_t f = 0; f < got; f++) {
-                    const int i = std::min(2047, std::max(-2048, (int)in[f * stride]));
-                    const int q = std::min(2047, std::max(-2048, (int)in[f * stride + 1]));
+                    const int i    = std::min(2047, std::max(-2048, (int)in[f * stride]));
+                    const int q    = std::min(2047, std::max(-2048, (int)in[f * stride + 1]));
                     out[2 * f]     = (int16_t)(i * 16);
                     out[2 * f + 1] = (int16_t)(q * 16);
                 }
@@ -297,11 +297,10 @@ static void reader_thread(bladerf_reader* r)
     }
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
-    std::string merge_address, device_given, serial_given, channel_list, gain_list, clock_sel, tamer_mode,
-        log_level;
+    std::string merge_address, device_given, serial_given, channel_list, gain_list, clock_sel, tamer_mode, log_level;
     uint64_t total_num_samps = 0;
     uint16_t instance, port, merge_port;
     int hwm;
@@ -352,7 +351,7 @@ int main(int argc, char* argv[])
     try {
         po::store(po::parse_command_line(argc, argv, desc), vm);
         po::notify(vm);
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         fprintf(stderr, "Error: %s\n", e.what());
         return EXIT_FAILURE;
     }
@@ -369,14 +368,14 @@ int main(int argc, char* argv[])
 
     if (vm.count("log-level")) {
         static const struct {
-            const char* name;
+            const char *name;
             bladerf_log_level level;
         } levels[] = {{"verbose", BLADERF_LOG_LEVEL_VERBOSE}, {"debug", BLADERF_LOG_LEVEL_DEBUG},
-            {"info", BLADERF_LOG_LEVEL_INFO}, {"warning", BLADERF_LOG_LEVEL_WARNING},
-            {"error", BLADERF_LOG_LEVEL_ERROR}, {"critical", BLADERF_LOG_LEVEL_CRITICAL},
-            {"silent", BLADERF_LOG_LEVEL_SILENT}};
+                      {"info", BLADERF_LOG_LEVEL_INFO},       {"warning", BLADERF_LOG_LEVEL_WARNING},
+                      {"error", BLADERF_LOG_LEVEL_ERROR},     {"critical", BLADERF_LOG_LEVEL_CRITICAL},
+                      {"silent", BLADERF_LOG_LEVEL_SILENT}};
         bool found = false;
-        for (const auto& l : levels) {
+        for (const auto &l : levels) {
             if (boost::iequals(log_level, l.name)) {
                 bladerf_log_set_verbosity(l.level);
                 found = true;
@@ -409,7 +408,8 @@ int main(int argc, char* argv[])
         fprintf(stderr, "argument error: --device and --serial cannot be combined\n");
         return EXIT_FAILURE;
     }
-    if (vm.count("clock-sel") and not boost::iequals(clock_sel, "onboard") and not boost::iequals(clock_sel, "external")) {
+    if (vm.count("clock-sel") and not boost::iequals(clock_sel, "onboard") and
+        not boost::iequals(clock_sel, "external")) {
         fprintf(stderr, "argument error: --clock-sel must be onboard or external\n");
         return EXIT_FAILURE;
     }
@@ -465,11 +465,11 @@ int main(int argc, char* argv[])
 
     // ---- Open the device ------------------------------------------------
 
-    struct bladerf* dev = nullptr;
+    struct bladerf *dev = nullptr;
     int status;
 
     if (vm.count("serial")) {
-        struct bladerf_devinfo* list = nullptr;
+        struct bladerf_devinfo *list = nullptr;
         const int n                  = bladerf_get_device_list(&list);
         if (n == BLADERF_ERR_NODEV or n == 0) {
             fprintf(stderr, "Error: no bladeRF devices found.\n");
@@ -490,7 +490,7 @@ int main(int argc, char* argv[])
                 fprintf(stderr, "Error: no bladeRF with a serial number starting with '%s'.\n", serial_given.c_str());
             else
                 fprintf(stderr, "Error: '%s' matches %zu bladeRF devices, give more of the serial number:\n",
-                    serial_given.c_str(), matches.size());
+                        serial_given.c_str(), matches.size());
             for (int i : (matches.empty() ? std::vector<int>() : matches))
                 fprintf(stderr, "  %s\n", list[i].serial);
             bladerf_free_device_list(list);
@@ -501,7 +501,7 @@ int main(int argc, char* argv[])
         bladerf_free_device_list(list);
     } else {
         if (not vm.count("device")) {
-            struct bladerf_devinfo* list = nullptr;
+            struct bladerf_devinfo *list = nullptr;
             const int n                  = bladerf_get_device_list(&list);
             if (n > 1)
                 fprintf(stderr, "Note: %d bladeRF devices found, using the first. Use --serial to choose one.\n", n);
@@ -544,17 +544,18 @@ int main(int argc, char* argv[])
 
     const bladerf_dev_speed speed = bladerf_device_speed(dev);
     fprintf(stderr, "USB speed: %s\n",
-        speed == BLADERF_DEVICE_SPEED_SUPER ? "SuperSpeed (USB 3)" :
-        speed == BLADERF_DEVICE_SPEED_HIGH  ? "HighSpeed (USB 2)" : "unknown");
+            speed == BLADERF_DEVICE_SPEED_SUPER  ? "SuperSpeed (USB 3)"
+            : speed == BLADERF_DEVICE_SPEED_HIGH ? "HighSpeed (USB 2)"
+                                                 : "unknown");
     if (speed == BLADERF_DEVICE_SPEED_HIGH and rate * (double)nstreams > 7.5e6)
         fprintf(stderr, "Warning: a USB 2 connection carries roughly 7 Msps; expect lost samples at %.2f Msps.\n",
-            rate * (double)nstreams / 1e6);
+                rate * (double)nstreams / 1e6);
 
     std::signal(SIGINT, &sig_int_handler);
     std::signal(SIGTERM, &sig_int_handler);
 
     // Everything from here on goes through this, so that the device is always released.
-    auto fail = [&](const char* message) {
+    auto fail = [&](const char *message) {
         if (message != nullptr)
             fprintf(stderr, "%s\n", message);
         bladerf_close(dev);
@@ -571,7 +572,8 @@ int main(int argc, char* argv[])
     }
 
     if (vm.count("clock-sel")) {
-        const bladerf_clock_select sel = boost::iequals(clock_sel, "external") ? CLOCK_SELECT_EXTERNAL : CLOCK_SELECT_ONBOARD;
+        const bladerf_clock_select sel =
+            boost::iequals(clock_sel, "external") ? CLOCK_SELECT_EXTERNAL : CLOCK_SELECT_ONBOARD;
         if (not check(bladerf_set_clock_select(dev, sel), "bladerf_set_clock_select()"))
             return fail(nullptr);
         fprintf(stderr, "Clock source: %s\n", boost::iequals(clock_sel, "external") ? "external" : "onboard");
@@ -602,17 +604,18 @@ int main(int argc, char* argv[])
 
     // ---- Sample rate, bandwidth, frequency, gain ---------------------------
 
-    const struct bladerf_range* range = nullptr;
+    const struct bladerf_range *range = nullptr;
 
     if (bladerf_get_sample_rate_range(dev, ch0, &range) == 0 and range != nullptr) {
         if (rate < range_min(range) or rate > range_max(range)) {
             fprintf(stderr, "argument error: rate must be between %.0f and %.0f Hz for this bladeRF.\n",
-                range_min(range), range_max(range));
+                    range_min(range), range_max(range));
             return fail(nullptr);
         }
     }
     bladerf_sample_rate actual_rate_u = 0;
-    if (not check(bladerf_set_sample_rate(dev, ch0, (bladerf_sample_rate)rate, &actual_rate_u), "bladerf_set_sample_rate()"))
+    if (not check(bladerf_set_sample_rate(dev, ch0, (bladerf_sample_rate)rate, &actual_rate_u),
+                  "bladerf_set_sample_rate()"))
         return fail(nullptr);
 
     // The exact rate can be fractional.
@@ -631,7 +634,8 @@ int main(int argc, char* argv[])
         if (bladerf_get_bandwidth_range(dev, ch, &range) == 0 and range != nullptr)
             want = std::min(std::max(want, range_min(range)), range_max(range));
         bladerf_bandwidth got = 0;
-        if (not check(bladerf_set_bandwidth(dev, ch, (bladerf_bandwidth)std::lround(want), &got), "bladerf_set_bandwidth()"))
+        if (not check(bladerf_set_bandwidth(dev, ch, (bladerf_bandwidth)std::lround(want), &got),
+                      "bladerf_set_bandwidth()"))
             return fail(nullptr);
         actual_bw[i] = (double)got;
         fprintf(stderr, "Bandwidth CH%zu: %.3f MHz\n", i, actual_bw[i] / 1e6);
@@ -642,7 +646,7 @@ int main(int argc, char* argv[])
             freq = range_min(range);
         if (freq < range_min(range) or freq > range_max(range)) {
             fprintf(stderr, "argument error: freq must be between %.0f and %.0f Hz for this bladeRF.\n",
-                range_min(range), range_max(range));
+                    range_min(range), range_max(range));
             return fail(nullptr);
         }
     }
@@ -655,7 +659,7 @@ int main(int argc, char* argv[])
         actual_freq = (double)actual_freq_u;
     fprintf(stderr, "RF frequency: %.6f MHz\n", actual_freq / 1e6);
 
-    std::vector<double> actual_gain(nstreams, 0.0); // set once RX is enabled, see below
+    std::vector<double> actual_gain(nstreams, 0.0);  // set once RX is enabled, see below
 
     // ---- Reference state, reported as reference_lock in the context ---------
 
@@ -681,8 +685,10 @@ int main(int argc, char* argv[])
         return ext_clock;
     };
     ref_locked = read_ref_locked();
-    fprintf(stderr, "Reference: %s\n", pll_enabled ? (ref_locked ? "PLL locked" : "PLL not locked") :
-                                       ext_clock   ? "external clock" : "onboard VCTCXO");
+    fprintf(stderr, "Reference: %s\n",
+            pll_enabled ? (ref_locked ? "PLL locked" : "PLL not locked")
+            : ext_clock ? "external clock"
+                        : "onboard VCTCXO");
 
     // ---- ZMQ -----------------------------------------------------------------
 
@@ -694,15 +700,15 @@ int main(int argc, char* argv[])
 
     // Checked explicitly: assert() is compiled out in release builds (NDEBUG),
     // so a failed bind (e.g. port already in use) would go unnoticed.
-    auto zmq_fail = [&](const char* what, const std::string& endpoint) {
+    auto zmq_fail = [&](const char *what, const std::string &endpoint) {
         fprintf(stderr, "Error: unable to %s %s: %s\n", what, endpoint.c_str(), zmq_strerror(errno));
         return fail(nullptr);
     };
 
-    void* context = zmq_ctx_new();
-    std::vector<void*> zmq_server;
+    void *context = zmq_ctx_new();
+    std::vector<void *> zmq_server;
     for (size_t i = 0; i < (split ? nstreams : 1); i++) {
-        void* socket = zmq_socket(context, ZMQ_PUB);
+        void *socket = zmq_socket(context, ZMQ_PUB);
         if (zmq_setsockopt(socket, ZMQ_SNDHWM, &hwm, sizeof hwm) != 0)
             return zmq_fail("set the high water mark on", "the VRT socket");
         const std::string endpoint = "tcp://*:" + std::to_string(main_port + i);
@@ -711,7 +717,7 @@ int main(int argc, char* argv[])
         zmq_server.push_back(socket);
     }
 
-    void* zmq_control = zmq_socket(context, ZMQ_SUB);
+    void *zmq_control = zmq_socket(context, ZMQ_SUB);
     {
         const std::string endpoint = "tcp://*:" + std::to_string(main_port + 200);
         if (zmq_bind(zmq_control, endpoint.c_str()) != 0)
@@ -719,7 +725,7 @@ int main(int argc, char* argv[])
         zmq_setsockopt(zmq_control, ZMQ_SUBSCRIBE, "", 0);
     }
 
-    void* merge_zmq = zmq_socket(context, ZMQ_SUB);
+    void *merge_zmq = zmq_socket(context, ZMQ_SUB);
     if (merge) {
         const std::string endpoint = "tcp://" + merge_address + ":" + std::to_string(merge_port);
         if (zmq_connect(merge_zmq, endpoint.c_str()) != 0)
@@ -730,9 +736,9 @@ int main(int argc, char* argv[])
     // ---- Streaming ----------------------------------------------------------
 
     const bladerf_channel_layout layout = (nstreams == 2) ? BLADERF_RX_X2 : BLADERF_RX_X1;
-    if (not check(bladerf_sync_config(dev, layout, BLADERF_FORMAT_SC16_Q11_META, SYNC_NUM_BUFFERS,
-                      SYNC_BUFFER_SAMPLES, SYNC_NUM_TRANSFERS, SYNC_STREAM_TIMEOUT),
-            "bladerf_sync_config()"))
+    if (not check(bladerf_sync_config(dev, layout, BLADERF_FORMAT_SC16_Q11_META, SYNC_NUM_BUFFERS, SYNC_BUFFER_SAMPLES,
+                                      SYNC_NUM_TRANSFERS, SYNC_STREAM_TIMEOUT),
+                  "bladerf_sync_config()"))
         return fail(nullptr);
 
     // Samples received during setup are discarded: the reader only queues
@@ -777,10 +783,10 @@ int main(int argc, char* argv[])
             return fail(nullptr);
         bladerf_gain_mode mode = BLADERF_GAIN_DEFAULT;
         const bool have_mode   = bladerf_get_gain_mode(dev, BLADERF_CHANNEL_RX(hw[i]), &mode) == 0;
-        const char* mode_text  = not have_mode ? "unknown mode" : mode == BLADERF_GAIN_MGC ? "manual" : "automatic";
+        const char *mode_text  = not have_mode ? "unknown mode" : mode == BLADERF_GAIN_MGC ? "manual" : "automatic";
         if (bladerf_get_gain_range(dev, BLADERF_CHANNEL_RX(hw[i]), &range) == 0 and range != nullptr)
             fprintf(stderr, "Gain CH%zu: %.0f dB (%s, range %.0f to %.0f dB at this frequency)\n", i, actual_gain[i],
-                mode_text, range_min(range), range_max(range));
+                    mode_text, range_min(range), range_max(range));
         else
             fprintf(stderr, "Gain CH%zu: %.0f dB (%s)\n", i, actual_gain[i], mode_text);
     }
@@ -837,7 +843,7 @@ int main(int argc, char* argv[])
     auto last_drop_report = start_time;
 
     uint64_t last_update_samps = 0;
-    uint64_t num_total_samps   = 0; // per channel
+    uint64_t num_total_samps   = 0;  // per channel
     uint64_t dropped_reported  = 0;
     float temperature          = 0;
     bool have_temperature      = false;
@@ -849,12 +855,12 @@ int main(int argc, char* argv[])
 
     // Start accepting samples. With --int-second the reader starts at the
     // sample that falls on the next integer second.
-    for (auto& q : rx) {
+    for (auto &q : rx) {
         q.int_second = int_second;
         q.enabled    = true;
     }
 
-    auto send_context = [&](size_t i, const struct vrt_time_ps& t, std::chrono::steady_clock::time_point now) {
+    auto send_context = [&](size_t i, const struct vrt_time_ps &t, std::chrono::steady_clock::time_point now) {
         last_context[i] = now;
 
         struct vrt_packet pc;
@@ -870,7 +876,7 @@ int main(int argc, char* argv[])
         pc.if_context.sample_rate                   = actual_rate;
         pc.if_context.rf_reference_frequency        = actual_freq;
         pc.if_context.rf_reference_frequency_offset = 0;
-        pc.if_context.if_reference_frequency        = 0; // Zero-IF
+        pc.if_context.if_reference_frequency        = 0;  // Zero-IF
         pc.if_context.gain.stage1                   = (float)actual_gain[i];
         pc.if_context.gain.stage2                   = 0;
 
@@ -898,7 +904,7 @@ int main(int argc, char* argv[])
     auto handle_control = [&](size_t words) {
         struct vrt_header h;
         struct vrt_fields f;
-        int32_t offset = 0;
+        int32_t offset     = 0;
         const int32_t size = (int32_t)words;
 
         int32_t rv = vrt_read_header(control_buffer.data() + offset, size - offset, &h, true);
@@ -928,7 +934,7 @@ int main(int argc, char* argv[])
 
         // Channel: stream ID bit = position in --channels, as in the data stream
         size_t i = 0;
-        while (i < nstreams and not (f.stream_id & (1u << i)))
+        while (i < nstreams and not(f.stream_id & (1u << i)))
             i++;
         if (i == nstreams) {
             printf("    Ignoring control context: stream ID 0x%08x matches no RX channel.\n", f.stream_id);
@@ -940,7 +946,7 @@ int main(int argc, char* argv[])
             const double want = (double)std::round(c.rf_reference_frequency);
             std::cout << boost::format("    Setting RX Freq: %f MHz...") % (want / 1e6) << std::endl;
             if (check(bladerf_set_frequency(dev, BLADERF_CHANNEL_RX(hw[i]), (bladerf_frequency)want),
-                    "bladerf_set_frequency()")) {
+                      "bladerf_set_frequency()")) {
                 uint64_t got = 0;
                 if (bladerf_get_frequency(dev, BLADERF_CHANNEL_RX(hw[i]), &got) == 0)
                     actual_freq = (double)got;
@@ -990,8 +996,8 @@ int main(int argc, char* argv[])
                     vrt_time_add_samples(time_first_sample[i], packet_first_sample, actual_rate);
 
                 if (first_frame[i]) {
-                    std::cout << boost::format("First frame CH%u: %u full secs, %.09f frac secs") % i
-                                     % time_now.seconds % ((double)time_now.frac_ps / 1e12)
+                    std::cout << boost::format("First frame CH%u: %u full secs, %.09f frac secs") % i %
+                                     time_now.seconds % ((double)time_now.frac_ps / 1e12)
                               << std::endl;
                     first_frame[i] = false;
                 }
@@ -1024,12 +1030,13 @@ int main(int argc, char* argv[])
                 if (bw_summary) {
                     const auto since = now - last_update;
                     if (i == 0 and since > std::chrono::seconds(1)) {
-                        const double measured = double(last_update_samps) / std::chrono::duration<double>(since).count();
+                        const double measured =
+                            double(last_update_samps) / std::chrono::duration<double>(since).count();
                         last_update_samps = 0;
                         last_update       = now;
                         for (size_t k = 0; k < nstreams; k++)
                             print_progress(measured, (unsigned)k, packetizer[k].body.data(), samps_per_buff,
-                                reader.scale_to_16bit ? 32767. : 2047.);
+                                           reader.scale_to_16bit ? 32767. : 2047.);
                     }
                 }
             });
@@ -1071,7 +1078,7 @@ int main(int argc, char* argv[])
             dropped_total += rx[i].dropped_queue + packetizer[i].dropped_partial;
         if (dropped_total != dropped_reported and now - last_drop_report > std::chrono::seconds(1)) {
             fprintf(stderr, "Warning: lost samples (%llu in total, per channel counts).\n",
-                (unsigned long long)dropped_total);
+                    (unsigned long long)dropped_total);
             dropped_reported = dropped_total;
             last_drop_report = now;
         }
@@ -1128,9 +1135,9 @@ int main(int argc, char* argv[])
             dropped_partial += packetizer[i].dropped_partial;
         }
         std::cout << boost::format("Overruns reported by the bladeRF: %d. Lost %d samples per channel in %d gaps "
-                                   "(plus %d in the queue and %d in cut packets, summed over the channels).")
-                         % reader.overruns.load() % reader.frames_missed.load() % reader.gap_events.load()
-                         % dropped_queue % dropped_partial
+                                   "(plus %d in the queue and %d in cut packets, summed over the channels).") %
+                         reader.overruns.load() % reader.frames_missed.load() % reader.gap_events.load() %
+                         dropped_queue % dropped_partial
                   << std::endl;
     }
 
@@ -1142,7 +1149,7 @@ int main(int argc, char* argv[])
             bladerf_set_bias_tee(dev, BLADERF_CHANNEL_RX(c), false);
     bladerf_close(dev);
 
-    for (void* socket : zmq_server)
+    for (void *socket : zmq_server)
         zmq_close(socket);
     zmq_close(zmq_control);
     zmq_close(merge_zmq);

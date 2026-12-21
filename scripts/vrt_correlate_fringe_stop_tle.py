@@ -180,7 +180,7 @@ while True:
 
 		timestamp = Time(Time(fringe_time, precision=6).isot, precision=6)
 		print("Received request for:", timestamp.isot)
-		
+
 		skyfield_ts = ts.from_astropy(fringe_time)
 
 		# Delta range of the wavefront received at antenna 1 at this time,
@@ -222,5 +222,3 @@ while True:
 		print("Responding:",to_send)
 
 		socket.send_multipart([identity, to_send.encode()])
-
-

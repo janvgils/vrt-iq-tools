@@ -1,5 +1,5 @@
 //
-// Copyright 2025 by Thomas Telkamp 
+// Copyright 2025 by Thomas Telkamp
 //
 // SPDX-License-Identifier: MIT
 //
@@ -50,7 +50,7 @@
 #define SENSITIVITY_GAIN_MAX (21)
 
 #define FREQ_HZ_MIN (24000000.0)
-#define FREQ_HZ_MAX (1900000000.0) // as airspy_rx; officially 1750 MHz
+#define FREQ_HZ_MAX (1900000000.0)  // as airspy_rx; officially 1750 MHz
 #define FREQ_HZ_SPEC_MAX (1750000000.0)
 
 unsigned long long num_total_samps = 0;
@@ -59,26 +59,26 @@ unsigned long long num_total_samps = 0;
 // an RTL-SDR dongle at 928 MHz (librtlsdr, tuner_r82xx.c), so the gain reported
 // for an Airspy is approximate, and relative rather than absolute.
 #define R820T_VGA_BASE_GAIN (-47)
-static const int r820t_vga_gain_steps[] = {
-    0, 26, 26, 30, 42, 35, 24, 13, 14, 32, 36, 34, 35, 37, 35, 36
-};
-static const int r820t_lna_gain_steps[] = {
-    0, 9, 13, 40, 38, 13, 31, 22, 26, 31, 26, 14, 19, 5, 35, 13
-};
-static const int r820t_mixer_gain_steps[] = {
-    0, 5, 10, 10, 19, 9, 10, 25, 17, 10, 8, 16, 13, 6, 3, -8
-};
+static const int r820t_vga_gain_steps[]   = {0, 26, 26, 30, 42, 35, 24, 13, 14, 32, 36, 34, 35, 37, 35, 36};
+static const int r820t_lna_gain_steps[]   = {0, 9, 13, 40, 38, 13, 31, 22, 26, 31, 26, 14, 19, 5, 35, 13};
+static const int r820t_mixer_gain_steps[] = {0, 5, 10, 10, 19, 9, 10, 25, 17, 10, 8, 16, 13, 6, 3, -8};
 
 // The VGA, mixer and LNA index that libairspy sets for each linearity and
 // sensitivity gain value (libairspy, airspy.c). Entry 0 is the highest gain:
 // a gain value v selects entry GAIN_COUNT - 1 - v.
 #define GAIN_COUNT (22)
-static const uint8_t linearity_vga_gains[GAIN_COUNT] = { 13, 12, 11, 11, 11, 11, 11, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9, 8, 7, 6, 5, 4 };
-static const uint8_t linearity_mixer_gains[GAIN_COUNT] = { 12, 12, 11, 9, 8, 7, 6, 6, 5, 0, 0, 1, 0, 0, 2, 2, 1, 1, 1, 1, 0, 0 };
-static const uint8_t linearity_lna_gains[GAIN_COUNT] = { 14, 14, 14, 13, 12, 10, 9, 9, 8, 9, 8, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0 };
-static const uint8_t sensitivity_vga_gains[GAIN_COUNT] = { 13, 12, 11, 10, 9, 8, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4 };
-static const uint8_t sensitivity_mixer_gains[GAIN_COUNT] = { 12, 12, 12, 12, 11, 10, 10, 9, 9, 8, 7, 4, 4, 4, 3, 2, 2, 1, 0, 0, 0, 0 };
-static const uint8_t sensitivity_lna_gains[GAIN_COUNT] = { 14, 14, 14, 14, 14, 14, 14, 14, 14, 13, 12, 12, 9, 9, 8, 7, 6, 5, 3, 2, 1, 0 };
+static const uint8_t linearity_vga_gains[GAIN_COUNT]     = {13, 12, 11, 11, 11, 11, 11, 10, 10, 10, 10,
+                                                            10, 10, 10, 10, 10, 9,  8,  7,  6,  5,  4};
+static const uint8_t linearity_mixer_gains[GAIN_COUNT]   = {12, 12, 11, 9, 8, 7, 6, 6, 5, 0, 0,
+                                                            1,  0,  0,  2, 2, 1, 1, 1, 1, 0, 0};
+static const uint8_t linearity_lna_gains[GAIN_COUNT]     = {14, 14, 14, 13, 12, 10, 9, 9, 8, 9, 8,
+                                                            6,  5,  3,  1,  0,  0,  0, 0, 0, 0, 0};
+static const uint8_t sensitivity_vga_gains[GAIN_COUNT]   = {13, 12, 11, 10, 9, 8, 7, 6, 5, 5, 5,
+                                                            5,  5,  4,  4,  4, 4, 4, 4, 4, 4, 4};
+static const uint8_t sensitivity_mixer_gains[GAIN_COUNT] = {12, 12, 12, 12, 11, 10, 10, 9, 9, 8, 7,
+                                                            4,  4,  4,  3,  2,  2,  1,  0, 0, 0, 0};
+static const uint8_t sensitivity_lna_gains[GAIN_COUNT]   = {14, 14, 14, 14, 14, 14, 14, 14, 14, 13, 12,
+                                                            12, 9,  9,  8,  7,  6,  5,  3,  2,  1,  0};
 
 // Approximate gain in dB for a set of R820T gain indexes.
 static double r820t_gain_db(uint32_t vga, uint32_t mixer, uint32_t lna)
@@ -131,83 +131,85 @@ inline float get_abs_val(std::complex<int8_t> t)
 // ranges). With a non-zero fraction the VCO runs a quarter of a step above the
 // programmed value. With a zero fraction the firmware switches the sigma-delta
 // modulator off, and there is no offset. Model and measurement agree to 0.01 Hz.
-double true_freq(uint64_t freq_hz, uint32_t rate, int8_t fw_version) {
-  const uint32_t vco_min = 1770000000u; // 1.77 GHz
-  const uint32_t vco_max = 3900000000u; // 3.9 GHz
+double true_freq(uint64_t freq_hz, uint32_t rate, int8_t fw_version)
+{
+    const uint32_t vco_min = 1770000000u;  // 1.77 GHz
+    const uint32_t vco_max = 3900000000u;  // 3.9 GHz
 
-  // Tuner reference: 20 MHz for v1.0.0-rc10-0-g946184a 2016-09-19, 25 MHz for
-  // v1.0.0-rc10-6-g4008185 2020-05-08, and assumed unchanged in newer firmware.
-  const uint32_t xtal_freq = (fw_version == 0) ? 20000000u : 25000000u;
+    // Tuner reference: 20 MHz for v1.0.0-rc10-0-g946184a 2016-09-19, 25 MHz for
+    // v1.0.0-rc10-6-g4008185 2020-05-08, and assumed unchanged in newer firmware.
+    const uint32_t xtal_freq = (fw_version == 0) ? 20000000u : 25000000u;
 
-  const uint32_t if_freq = rate/2;
-  const uint32_t lo_freq = (uint32_t)freq_hz + if_freq;
+    const uint32_t if_freq = rate / 2;
+    const uint32_t lo_freq = (uint32_t)freq_hz + if_freq;
 
-  // The firmware works in 32 bits throughout.
-  uint32_t ref = xtal_freq >> 1;
-  uint32_t div_num;
-  uint32_t vco = 0;
-  bool div_found = false;
+    // The firmware works in 32 bits throughout.
+    uint32_t ref = xtal_freq >> 1;
+    uint32_t div_num;
+    uint32_t vco   = 0;
+    bool div_found = false;
 
-  // Find divider to put VCO = f*2^(d+1) in range vco_min to vco_max
-  //          MHz             step, Hz (25 MHz reference)
-  // 0: 885.0     1950.0      190.735
-  // 1: 442.50     885.00      95.367
-  // 2: 221.25     442.50      47.684
-  // 3: 110.625    221.25      23.842
-  // 4:  55.3125   110.625     11.921
-  // 5:  27.65625   55.312      5.960
-  for (div_num = 0; div_num <= 5; div_num++) {
-    vco = lo_freq << (div_num + 1);
-    if (vco >= vco_min && vco <= vco_max) {
-      div_found = true;
-      break;
+    // Find divider to put VCO = f*2^(d+1) in range vco_min to vco_max
+    //          MHz             step, Hz (25 MHz reference)
+    // 0: 885.0     1950.0      190.735
+    // 1: 442.50     885.00      95.367
+    // 2: 221.25     442.50      47.684
+    // 3: 110.625    221.25      23.842
+    // 4:  55.3125   110.625     11.921
+    // 5:  27.65625   55.312      5.960
+    for (div_num = 0; div_num <= 5; div_num++) {
+        vco = lo_freq << (div_num + 1);
+        if (vco >= vco_min && vco <= vco_max) {
+            div_found = true;
+            break;
+        }
     }
-  }
-  if (!div_found)
-    return 0; // Frequency out of range
+    if (!div_found)
+        return 0;  // Frequency out of range
 
-  // PLL programming bits: Nint in bits 16 and up, Nfract (sdm) in the lower 16.
-  // Long division of the VCO frequency by the step, with a rounding term.
-  vco += ref >> 16;
-  ref <<= 8;
-  uint32_t mask = 1u << 23;
-  uint32_t rem = 0;
-  while (mask > 0 && vco > 0) {
-    if (vco >= ref) {
-      rem |= mask;
-      vco -= ref;
+    // PLL programming bits: Nint in bits 16 and up, Nfract (sdm) in the lower 16.
+    // Long division of the VCO frequency by the step, with a rounding term.
+    vco += ref >> 16;
+    ref <<= 8;
+    uint32_t mask = 1u << 23;
+    uint32_t rem  = 0;
+    while (mask > 0 && vco > 0) {
+        if (vco >= ref) {
+            rem |= mask;
+            vco -= ref;
+        }
+        ref >>= 1;
+        mask >>= 1;
     }
-    ref >>= 1;
-    mask >>= 1;
-  }
 
-  const uint32_t sdm = rem & 0xffff;
-  const double offset = (sdm == 0) ? 0.0 : 0.25;
+    const uint32_t sdm  = rem & 0xffff;
+    const double offset = (sdm == 0) ? 0.0 : 0.25;
 
-  // Freq steps are (xtal_freq/2) / 2^(16 + div_num) Hz
-  return ((double)rem + offset) * (xtal_freq / 2.0) / (double)(1u << (div_num + 16)) - if_freq;
+    // Freq steps are (xtal_freq/2) / 2^(16 + div_num) Hz
+    return ((double)rem + offset) * (xtal_freq / 2.0) / (double)(1u << (div_num + 16)) - if_freq;
 }
 
-int parse_u64(const char* s, uint64_t* const value) {
+int parse_u64(const char *s, uint64_t *const value)
+{
     uint_fast8_t base = 10;
-    char* s_end;
+    char *s_end;
     uint64_t u64_value;
 
-    if( strlen(s) > 2 ) {
-        if( s[0] == '0' ) {
-            if( (s[1] == 'x') || (s[1] == 'X') ) {
+    if (strlen(s) > 2) {
+        if (s[0] == '0') {
+            if ((s[1] == 'x') || (s[1] == 'X')) {
                 base = 16;
                 s += 2;
-            } else if( (s[1] == 'b') || (s[1] == 'B') ) {
+            } else if ((s[1] == 'b') || (s[1] == 'B')) {
                 base = 2;
                 s += 2;
             }
         }
     }
 
-    s_end = (char*)s;
+    s_end     = (char *)s;
     u64_value = strtoull(s, &s_end, base);
-    if( (s != s_end) && (*s_end == 0) ) {
+    if ((s != s_end) && (*s_end == 0)) {
         *value = u64_value;
         return AIRSPY_SUCCESS;
     } else {
@@ -215,18 +217,18 @@ int parse_u64(const char* s, uint64_t* const value) {
     }
 }
 
-int rx_callback(airspy_transfer_t* transfer)
+int rx_callback(airspy_transfer_t *transfer)
 {
     const struct vrt_time_ps arrival = vrt_time_now();
 
     if (transfer->sample_count > 0)
-        vrt_rx_push((vrt_rx_queue*)transfer->ctx, arrival, (const int16_t*)transfer->samples,
-            (uint64_t)transfer->sample_count, transfer->dropped_samples);
+        vrt_rx_push((vrt_rx_queue *)transfer->ctx, arrival, (const int16_t *)transfer->samples,
+                    (uint64_t)transfer->sample_count, transfer->dropped_samples);
 
     return 0;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string merge_address, dev_given;
@@ -235,13 +237,13 @@ int main(int argc, char* argv[])
     uint32_t stream_id;
     int hwm;
     int rt_priority = 0;
-    double gain = 0; // approximate, in dB
+    double gain     = 0;  // approximate, in dB
     double rate, freq, total_time = 0, setup_time, if_freq;
     bool merge;
     double real_freq;
 
     // Airspy
-    struct airspy_device* device = 0;
+    struct airspy_device *device = 0;
     char airspy_version[255 + 1] = "";
     uint64_t serial_number_val;
     uint32_t *supported_samplerates;
@@ -250,13 +252,13 @@ int main(int argc, char* argv[])
     uint8_t register_value;
     int8_t fw_version = -1;
 
-    uint32_t vga_gain = DEFAULT_VGA_IF_GAIN;
-    uint32_t lna_gain = DEFAULT_LNA_GAIN;
+    uint32_t vga_gain   = DEFAULT_VGA_IF_GAIN;
+    uint32_t lna_gain   = DEFAULT_LNA_GAIN;
     uint32_t mixer_gain = DEFAULT_MIXER_GAIN;
 
-    uint32_t linearity_gain_val = 0;
+    uint32_t linearity_gain_val   = 0;
     uint32_t sensitivity_gain_val = 0;
-   
+
     // setup the program options
     po::options_description desc("Allowed options");
     // clang-format off
@@ -322,33 +324,32 @@ int main(int argc, char* argv[])
         parse_u64(dev_given.c_str(), &serial_number_val);
     }
 
-    if(vga_gain > VGA_GAIN_MAX) {
+    if (vga_gain > VGA_GAIN_MAX) {
         fprintf(stderr, "argument error: vga_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(mixer_gain > MIXER_GAIN_MAX) {
+    if (mixer_gain > MIXER_GAIN_MAX) {
         fprintf(stderr, "argument error: mixer_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(lna_gain > LNA_GAIN_MAX) {
+    if (lna_gain > LNA_GAIN_MAX) {
         fprintf(stderr, "argument error: lna_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(linearity_gain_val > LINEARITY_GAIN_MAX) {
+    if (linearity_gain_val > LINEARITY_GAIN_MAX) {
         fprintf(stderr, "argument error: linearity_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(sensitivity_gain_val > SENSITIVITY_GAIN_MAX) {
+    if (sensitivity_gain_val > SENSITIVITY_GAIN_MAX) {
         fprintf(stderr, "argument error: sensitivity_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if( (linearity_gain == true) && (sensitivity_gain == true) )
-    {
+    if ((linearity_gain == true) && (sensitivity_gain == true)) {
         fprintf(stderr, "argument error: linearity_gain and sensitivity_gain are both set (choose only one option)\n");
         return EXIT_FAILURE;
     }
@@ -357,7 +358,7 @@ int main(int argc, char* argv[])
     struct vrt_packet p;
     vrt_init_packet(&p);
     vrt_init_data_packet(&p);
-    
+
     p.fields.stream_id = 1;
 
     uint16_t main_port;
@@ -365,22 +366,22 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
-    
+
     // ZMQ
     void *zmq_server;
 
     // Checked explicitly: assert() is compiled out in release builds (NDEBUG),
     // so a failed bind (e.g. port already in use) would go unnoticed.
-    auto zmq_fail = [](const char* what, const std::string& endpoint) {
+    auto zmq_fail = [](const char *what, const std::string &endpoint) {
         fprintf(stderr, "Error: unable to %s %s: %s\n", what, endpoint.c_str(), zmq_strerror(errno));
         return EXIT_FAILURE;
     };
 
-    void *context = zmq_ctx_new();
+    void *context   = zmq_ctx_new();
     void *responder = zmq_socket(context, ZMQ_PUB);
-    if (zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm) != 0)
+    if (zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm) != 0)
         return zmq_fail("set the high water mark on", "the VRT socket");
 
     std::string connect_string = "tcp://*:" + std::to_string(main_port);
@@ -400,22 +401,21 @@ int main(int argc, char* argv[])
     // create an airspy device
 
     int result = airspy_init();
-    if( result != AIRSPY_SUCCESS ) {
+    if (result != AIRSPY_SUCCESS) {
         fprintf(stderr, "airspy_init() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
         return EXIT_FAILURE;
     }
 
-    if(serial_number == true)
-    {
+    if (serial_number == true) {
         result = airspy_open_sn(&device, serial_number_val);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_open_sn() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
             airspy_exit();
             return EXIT_FAILURE;
         }
     } else {
         result = airspy_open(&device);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_open() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
             airspy_exit();
             return EXIT_FAILURE;
@@ -434,13 +434,13 @@ int main(int argc, char* argv[])
 
     // check sample rates
     airspy_get_samplerates(device, &nsrates, 0);
-    supported_samplerates = (uint32_t *) malloc(nsrates * sizeof(uint32_t));
+    supported_samplerates = (uint32_t *)malloc(nsrates * sizeof(uint32_t));
     airspy_get_samplerates(device, supported_samplerates, nsrates);
 
     int s;
     fprintf(stderr, "Supported sample rates:");
     for (s = 0; s < nsrates; s++) {
-        fprintf(stderr, " %d kS/s", supported_samplerates[s]/1000);
+        fprintf(stderr, " %d kS/s", supported_samplerates[s] / 1000);
         if (rate == supported_samplerates[s])
             sample_rate_u32 = supported_samplerates[s];
     }
@@ -448,7 +448,7 @@ int main(int argc, char* argv[])
 
     free(supported_samplerates);
 
-    if (sample_rate_u32==0) {
+    if (sample_rate_u32 == 0) {
         fprintf(stderr, "unsupported sample rate: %f\n", rate);
         exit(1);
     }
@@ -469,19 +469,18 @@ int main(int argc, char* argv[])
         fprintf(stderr, "airspy_board_partid_serialno_read() failed\n");
         exit(1);
     } else
-        fprintf(stderr, "Device Serial Number: 0x%08X%08X\n",
-                read_partid_serialno.serial_no[2],
+        fprintf(stderr, "Device Serial Number: 0x%08X%08X\n", read_partid_serialno.serial_no[2],
                 read_partid_serialno.serial_no[3]);
 
     result = airspy_version_string_read(device, &airspy_version[0], 255);
     if (result != AIRSPY_SUCCESS) {
-        fprintf(stderr, "airspy_version_string_read() failed: %s (%d)\n",
-            airspy_error_name((airspy_error)result), result);
+        fprintf(stderr, "airspy_version_string_read() failed: %s (%d)\n", airspy_error_name((airspy_error)result),
+                result);
     }
 
-    if (strcmp(airspy_version,"AirSpy NOS v1.0.0-rc10-6-g4008185 2020-05-08") == 0)
+    if (strcmp(airspy_version, "AirSpy NOS v1.0.0-rc10-6-g4008185 2020-05-08") == 0)
         fw_version = 1;
-    else if (strcmp(airspy_version,"AirSpy NOS v1.0.0-rc10-0-g946184a 2016-09-19") == 0)
+    else if (strcmp(airspy_version, "AirSpy NOS v1.0.0-rc10-0-g946184a 2016-09-19") == 0)
         fw_version = 0;
 
     fprintf(stderr, "Firmware Version: %s (airspy_to_vrt: %i)\n", airspy_version, fw_version);
@@ -489,7 +488,7 @@ int main(int argc, char* argv[])
     result = airspy_set_packing(device, (uint8_t)0);
     if (packing) {
         result = airspy_set_packing(device, (uint8_t)packing);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_set_packing() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
             airspy_close(device);
             airspy_exit();
@@ -499,7 +498,7 @@ int main(int argc, char* argv[])
     }
 
     result = airspy_set_rf_bias(device, (int)bias_tee);
-    if( result != AIRSPY_SUCCESS ) {
+    if (result != AIRSPY_SUCCESS) {
         fprintf(stderr, "airspy_set_rf_bias() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
         airspy_close(device);
         airspy_exit();
@@ -507,22 +506,22 @@ int main(int argc, char* argv[])
     }
 
     // check external ref
-    bool ref = false;
+    bool ref        = false;
     bool ref_signal = false;
 
-    result = airspy_si5351c_read(device, 0, &register_value); 
+    result = airspy_si5351c_read(device, 0, &register_value);
     if (result == AIRSPY_SUCCESS)
         if ((register_value & 16) == 0)
             ref_signal = true;
 
-    fprintf(stderr, "External reference signal: %s\n", ref_signal ? "on" : "off"); 
+    fprintf(stderr, "External reference signal: %s\n", ref_signal ? "on" : "off");
 
-    result = airspy_si5351c_read(device, 15, &register_value); 
+    result = airspy_si5351c_read(device, 15, &register_value);
     if (result == AIRSPY_SUCCESS)
         if ((register_value & 0x0C) != 0)
             ref = true;
 
-    fprintf(stderr, "External reference used: %s\n", ref ? "yes" : "no"); 
+    fprintf(stderr, "External reference used: %s\n", ref ? "yes" : "no");
 
     // Frequency
 
@@ -530,22 +529,24 @@ int main(int argc, char* argv[])
     freq = std::round(freq - if_freq);
 
     if (freq < FREQ_HZ_MIN or freq >= FREQ_HZ_MAX) {
-        fprintf(stderr, "argument error: frequency %.0f Hz is outside the tuner range of %.0f to %.0f MHz\n",
-            freq, FREQ_HZ_MIN/1e6, FREQ_HZ_MAX/1e6);
+        fprintf(stderr, "argument error: frequency %.0f Hz is outside the tuner range of %.0f to %.0f MHz\n", freq,
+                FREQ_HZ_MIN / 1e6, FREQ_HZ_MAX / 1e6);
         airspy_close(device);
         airspy_exit();
         return EXIT_FAILURE;
     }
     if (freq > FREQ_HZ_SPEC_MAX)
-        fprintf(stderr, "Warning: frequency %.0f Hz is above the specified maximum of %.0f MHz.\n",
-            freq, FREQ_HZ_SPEC_MAX/1e6);
+        fprintf(stderr, "Warning: frequency %.0f Hz is above the specified maximum of %.0f MHz.\n", freq,
+                FREQ_HZ_SPEC_MAX / 1e6);
 
     // The firmware does not report it when the tuner PLL cannot reach a
     // frequency, it leaves the tuner where it was.
     const double pll_freq = true_freq(freq, sample_rate_u32, fw_version);
     if (pll_freq == 0) {
-        fprintf(stderr, "argument error: frequency %.0f Hz is outside the range of the tuner PLL at this sample rate (minimum %.0f Hz)\n",
-            freq, 27656250.0 - sample_rate_u32/2);
+        fprintf(stderr,
+                "argument error: frequency %.0f Hz is outside the range of the tuner PLL at this sample rate (minimum "
+                "%.0f Hz)\n",
+                freq, 27656250.0 - sample_rate_u32 / 2);
         airspy_close(device);
         airspy_exit();
         return EXIT_FAILURE;
@@ -553,62 +554,64 @@ int main(int argc, char* argv[])
 
     if (ref) {
         if (fw_version < 0)
-            fprintf(stderr, "Warning: unknown firmware version, the true frequency assumes a 25 MHz tuner reference.\n");
+            fprintf(stderr,
+                    "Warning: unknown firmware version, the true frequency assumes a 25 MHz tuner reference.\n");
         real_freq = pll_freq;
-        printf("True frequency (R820T): %f Hz\n",real_freq);
+        printf("True frequency (R820T): %f Hz\n", real_freq);
     } else
         real_freq = freq;
 
-    if( (linearity_gain == false) && (sensitivity_gain == false) )
-    {
+    if ((linearity_gain == false) && (sensitivity_gain == false)) {
         // Manual gain: switch the AGCs off first, as libairspy does for its
         // linearity and sensitivity settings. The tuner keeps whatever a
         // previous application left behind.
         result = airspy_set_mixer_agc(device, 0);
-        if( result != AIRSPY_SUCCESS ) {
-            fprintf(stderr, "airspy_set_mixer_agc() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
+        if (result != AIRSPY_SUCCESS) {
+            fprintf(stderr, "airspy_set_mixer_agc() failed: %s (%d)\n", airspy_error_name((airspy_error)result),
+                    result);
         }
 
         result = airspy_set_lna_agc(device, 0);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_set_lna_agc() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
         }
 
         result = airspy_set_vga_gain(device, vga_gain);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_set_vga_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
         }
 
         result = airspy_set_mixer_gain(device, mixer_gain);
-        if( result != AIRSPY_SUCCESS ) {
-            fprintf(stderr, "airspy_set_mixer_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
+        if (result != AIRSPY_SUCCESS) {
+            fprintf(stderr, "airspy_set_mixer_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result),
+                    result);
         }
 
         result = airspy_set_lna_gain(device, lna_gain);
-        if( result != AIRSPY_SUCCESS ) {
+        if (result != AIRSPY_SUCCESS) {
             fprintf(stderr, "airspy_set_lna_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
         }
         gain = r820t_gain_db(vga_gain, mixer_gain, lna_gain);
-    } else
-    {
-        if( linearity_gain == true )
-        {
-            result =  airspy_set_linearity_gain(device, linearity_gain_val);
-            if( result != AIRSPY_SUCCESS ) {
-                fprintf(stderr, "airspy_set_linearity_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
+    } else {
+        if (linearity_gain == true) {
+            result = airspy_set_linearity_gain(device, linearity_gain_val);
+            if (result != AIRSPY_SUCCESS) {
+                fprintf(stderr, "airspy_set_linearity_gain() failed: %s (%d)\n",
+                        airspy_error_name((airspy_error)result), result);
             }
             const uint32_t entry = GAIN_COUNT - 1 - linearity_gain_val;
             gain = r820t_gain_db(linearity_vga_gains[entry], linearity_mixer_gains[entry], linearity_lna_gains[entry]);
         }
 
-        if( sensitivity_gain == true )
-        {
-            result =  airspy_set_sensitivity_gain(device, sensitivity_gain_val);
-            if( result != AIRSPY_SUCCESS ) {
-                fprintf(stderr, "airspy_set_sensitivity_gain() failed: %s (%d)\n", airspy_error_name((airspy_error)result), result);
+        if (sensitivity_gain == true) {
+            result = airspy_set_sensitivity_gain(device, sensitivity_gain_val);
+            if (result != AIRSPY_SUCCESS) {
+                fprintf(stderr, "airspy_set_sensitivity_gain() failed: %s (%d)\n",
+                        airspy_error_name((airspy_error)result), result);
             }
             const uint32_t entry = GAIN_COUNT - 1 - sensitivity_gain_val;
-            gain = r820t_gain_db(sensitivity_vga_gains[entry], sensitivity_mixer_gains[entry], sensitivity_lna_gains[entry]);
+            gain                 = r820t_gain_db(sensitivity_vga_gains[entry], sensitivity_mixer_gains[entry],
+                                                 sensitivity_lna_gains[entry]);
         }
     }
 
@@ -631,7 +634,7 @@ int main(int argc, char* argv[])
                             "/etc/security/limits.d); continuing without.\n");
     }
 
-    if( airspy_start_rx(device, rx_callback, &rx) != AIRSPY_SUCCESS ) {
+    if (airspy_start_rx(device, rx_callback, &rx) != AIRSPY_SUCCESS) {
         fprintf(stderr, "airspy_start() failed.\n");
         exit(1);
     }
@@ -639,7 +642,7 @@ int main(int argc, char* argv[])
     // On macOS the driver's threads did not inherit the realtime scheduling.
     vrt_set_realtime_priority_started_threads(realtime_priority);
 
-    if( airspy_set_freq(device, (uint32_t)freq) != AIRSPY_SUCCESS ) {
+    if (airspy_set_freq(device, (uint32_t)freq) != AIRSPY_SUCCESS) {
         fprintf(stderr, "airspy_set_freq() failed.\n");
         exit(1);
     }
@@ -650,28 +653,28 @@ int main(int argc, char* argv[])
     struct vrt_time_ps time_now = vrt_time_now();
 
     // seed random generator with the current time
-    srand((unsigned)(time_now.frac_ps/1000000 + time_now.seconds));
+    srand((unsigned)(time_now.frac_ps / 1000000 + time_now.seconds));
 
- 	// Receive
+    // Receive
 
     if (total_num_samps == 0) {
         std::signal(SIGINT, &sig_int_handler);
         std::cout << "Press Ctrl + C to stop streaming..." << std::endl;
     }
 
-	size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;
+    size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;
 
-	unsigned long long num_requested_samples = total_num_samps;
-    double time_requested = total_time;
-    bool int_second             = (bool)vm.count("int-second");
+    unsigned long long num_requested_samples = total_num_samps;
+    double time_requested                    = total_time;
+    bool int_second                          = (bool)vm.count("int-second");
 
     uint32_t buffer[SIZE];
 
     // Merged messages come from other tools, so they get a buffer of their
     // own that is large enough for any VRT packet.
     std::vector<uint8_t> merge_buffer(ZMQ_BUFFER_SIZE);
-   
-    bool first_frame = true;
+
+    bool first_frame     = true;
     bool context_changed = true;
 
     /* Warn if not standards compliant */
@@ -681,14 +684,12 @@ int main(int argc, char* argv[])
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time =
-        start_time + std::chrono::milliseconds(int64_t(1000 * time_requested));
-    
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * time_requested));
+
     // Track time and samps between updating the BW summary
     auto last_update                     = start_time;
     auto last_context                    = start_time;
     unsigned long long last_update_samps = 0;
-
 
     // Run this loop until either time expired (if a duration was given), until
     // the requested number of samples were collected (if such a number was
@@ -696,25 +697,26 @@ int main(int argc, char* argv[])
 
     uint32_t frame_count = 0;
 
-    uint32_t num_words_read=0;
+    uint32_t num_words_read = 0;
 
     vrt_rx_packetizer packetizer(samps_per_buff);
-    std::vector<int16_t>& bodydata = packetizer.body;
+    std::vector<int16_t> &bodydata = packetizer.body;
 
     struct vrt_time_ps time_first_sample = {0, 0};
 
     uint64_t dropped_reported = 0;
-    auto last_drop_report = start_time;
-    bool stream_failed = false;
+    auto last_drop_report     = start_time;
+    bool stream_failed        = false;
 
     // flush merge queue
     if (merge)
-        while ( zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK) > 0 ) { }
+        while (zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK) > 0) {
+        }
 
     // Start accepting samples. With --int-second the callback starts at the
     // sample that falls on the next integer second.
     rx.int_second = int_second;
-    rx.enabled = true;
+    rx.enabled    = true;
 
     while (not stop_signal_called) {
 
@@ -732,7 +734,6 @@ int main(int argc, char* argv[])
         if (vrt_rx_pop(&rx, &block, &time_first_sample, std::chrono::milliseconds(1))) {
 
             packetizer.feed(block, [&](uint64_t packet_first_sample, bool after_gap) {
-
                 // Samples were lost ahead of this packet: skip a packet count
                 // so that consumers see a lost frame.
                 if (after_gap)
@@ -743,10 +744,8 @@ int main(int argc, char* argv[])
                 time_now = vrt_time_add_samples(time_first_sample, packet_first_sample, rate);
 
                 if (first_frame) {
-                    std::cout << boost::format(
-                                     "First frame: %u full secs, %.09f frac secs")
-                                     % time_now.seconds
-                                     % ((double)time_now.frac_ps/1e12)
+                    std::cout << boost::format("First frame: %u full secs, %.09f frac secs") % time_now.seconds %
+                                     ((double)time_now.frac_ps / 1e12)
                               << std::endl;
                     first_frame = false;
                 }
@@ -755,13 +754,13 @@ int main(int argc, char* argv[])
 
                 num_total_samps += num_words_read;
 
-                p.body = bodydata.data();
-                p.header.packet_count = (uint8_t)frame_count%16;
-                p.fields.integer_seconds_timestamp = time_now.seconds;
+                p.body                                = bodydata.data();
+                p.header.packet_count                 = (uint8_t)frame_count % 16;
+                p.fields.integer_seconds_timestamp    = time_now.seconds;
                 p.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
                 zmq_msg_t msg;
-                int rc = zmq_msg_init_size (&msg, SIZE*4);
+                int rc = zmq_msg_init_size(&msg, SIZE * 4);
 
                 int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), SIZE, true);
 
@@ -784,18 +783,18 @@ int main(int argc, char* argv[])
                     /* VRT Configure. Note that context packets cannot have a trailer word. */
                     vrt_init_context_packet(&pc);
 
-                    pc.fields.integer_seconds_timestamp = time_now.seconds;
+                    pc.fields.integer_seconds_timestamp    = time_now.seconds;
                     pc.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
                     pc.fields.stream_id = p.fields.stream_id;
 
-                    pc.if_context.bandwidth                         = rate;
-                    pc.if_context.sample_rate                       = rate;
-                    pc.if_context.rf_reference_frequency            = real_freq+if_freq;
-                    pc.if_context.rf_reference_frequency_offset     = 0;
-                    pc.if_context.if_reference_frequency            = if_freq; // 0 for Zero-IF
-                    pc.if_context.gain.stage1                       = gain;
-                    pc.if_context.gain.stage2                       = 0;
+                    pc.if_context.bandwidth                     = rate;
+                    pc.if_context.sample_rate                   = rate;
+                    pc.if_context.rf_reference_frequency        = real_freq + if_freq;
+                    pc.if_context.rf_reference_frequency_offset = 0;
+                    pc.if_context.if_reference_frequency        = if_freq;  // 0 for Zero-IF
+                    pc.if_context.gain.stage1                   = gain;
+                    pc.if_context.gain.stage2                   = 0;
 
                     pc.if_context.state_and_event_indicators.reference_lock = ref;
 
@@ -807,13 +806,13 @@ int main(int argc, char* argv[])
                         pc.if_context.context_field_change_indicator = false;
 
                     pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-                    int32_t rv = vrt_write_packet(&pc, buffer, SIZE, true);
+                    int32_t rv             = vrt_write_packet(&pc, buffer, SIZE, true);
                     if (rv < 0) {
                         fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                     }
 
                     // ZMQ
-                    zmq_send (zmq_server, buffer, rv*4, 0);
+                    zmq_send(zmq_server, buffer, rv * 4, 0);
 
                     context_changed = false;
                 }
@@ -830,7 +829,6 @@ int main(int argc, char* argv[])
                         last_update       = now;
 
                         vrt_rx_print_progress(rate, 0, bodydata.data(), samps_per_buff);
-
                     }
                 }
             });
@@ -842,8 +840,7 @@ int main(int argc, char* argv[])
         const uint64_t dropped_total = rx.dropped_driver + rx.dropped_queue + packetizer.dropped_partial;
         if (dropped_total != dropped_reported and now - last_drop_report > std::chrono::seconds(1)) {
             fprintf(stderr, "Warning: lost %llu samples (%llu in total).\n",
-                (unsigned long long)(dropped_total - dropped_reported),
-                (unsigned long long)dropped_total);
+                    (unsigned long long)(dropped_total - dropped_reported), (unsigned long long)dropped_total);
             dropped_reported = dropped_total;
             last_drop_report = now;
         }
@@ -851,15 +848,15 @@ int main(int argc, char* argv[])
         // Merge
         if (merge) {
             int mergelen;
-            while ( (mergelen = zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK)) > 0  ) {
+            while ((mergelen = zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK)) > 0) {
                 // zmq_recv() truncates a longer message but returns its full length.
                 if ((size_t)mergelen > merge_buffer.size()) {
                     fprintf(stderr, "Warning: merged message of %d bytes is too long, dropped.\n", mergelen);
                     continue;
                 }
                 zmq_msg_t msg;
-                zmq_msg_init_size (&msg, mergelen);
-                memcpy (zmq_msg_data(&msg), merge_buffer.data(), mergelen);
+                zmq_msg_init_size(&msg, mergelen);
+                memcpy(zmq_msg_data(&msg), merge_buffer.data(), mergelen);
                 zmq_msg_send(&msg, zmq_server, 0);
                 zmq_msg_close(&msg);
             }
@@ -870,33 +867,31 @@ int main(int argc, char* argv[])
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps." << std::endl;
 
         const uint64_t dropped_driver = rx.dropped_driver;
         const uint64_t dropped_queue  = rx.dropped_queue;
-        std::cout << boost::format("Lost %d samples (%d in the driver, %d in the queue, %d in cut packets).")
-                         % (dropped_driver + dropped_queue + packetizer.dropped_partial)
-                         % dropped_driver % dropped_queue % packetizer.dropped_partial
+        std::cout << boost::format("Lost %d samples (%d in the driver, %d in the queue, %d in cut packets).") %
+                         (dropped_driver + dropped_queue + packetizer.dropped_partial) % dropped_driver %
+                         dropped_queue % packetizer.dropped_partial
                   << std::endl;
     }
-  
+
     /* switch bias-tee off */
     airspy_set_rf_bias(device, 0);
 
     /* clean up */
-    if( airspy_stop_rx(device) != AIRSPY_SUCCESS ) {
+    if (airspy_stop_rx(device) != AIRSPY_SUCCESS) {
         fprintf(stderr, "airspy_stop() failed\n");
     }
 
-    if( airspy_close(device) != AIRSPY_SUCCESS ) {
-        fprintf(stderr,"airspy_close() failed\n");
+    if (airspy_close(device) != AIRSPY_SUCCESS) {
+        fprintf(stderr, "airspy_close() failed\n");
     }
 
     // finished

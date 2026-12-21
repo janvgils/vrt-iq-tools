@@ -79,7 +79,7 @@ static bool wait_until(std::chrono::steady_clock::time_point tp)
     return false;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string ref, file, time_cal, type, start_time_str, zmq_address, start_tx_str;
@@ -94,9 +94,9 @@ int main(int argc, char* argv[])
     FILE *read_ptr;
     FILE *read_ptr_2;
 
-    datarate = 0;
-    tx_freq = 0;
-    tx_gain = 0;
+    datarate     = 0;
+    tx_freq      = 0;
+    tx_gain      = 0;
     tx_lo_offset = 0;
 
     // setup the program options
@@ -177,14 +177,14 @@ int main(int argc, char* argv[])
         meta_filename = base_fn_fp.string();
         pt::read_json(meta_filename, root);
 
-        rate = root.get<double>("global.core:sample_rate", datarate);
-        bw = root.get<double>("global.vrt:bandwidth", 0);
-        gain = root.get<int>("global.vrt:tx_gain", tx_gain);
-        type = root.get<std::string>("global.core:datatype", "");
+        rate      = root.get<double>("global.core:sample_rate", datarate);
+        bw        = root.get<double>("global.vrt:bandwidth", 0);
+        gain      = root.get<int>("global.vrt:tx_gain", tx_gain);
+        type      = root.get<std::string>("global.core:datatype", "");
         stream_id = root.get<uint32_t>("global.vrt:stream_id", 0);
 
-        for (auto& item : root.get_child("captures")) {
-            freq = item.second.get<double>("core:frequency", tx_freq);
+        for (auto &item : root.get_child("captures")) {
+            freq           = item.second.get<double>("core:frequency", tx_freq);
             start_time_str = item.second.get<std::string>("core:datetime");
         }
 
@@ -211,7 +211,7 @@ int main(int argc, char* argv[])
 
         printf("SigMF Data Filename: %s\n", data_filename.c_str());
 
-        read_ptr = fopen(data_filename.c_str(),"rb");  // r for read, b for binary
+        read_ptr = fopen(data_filename.c_str(), "rb");  // r for read, b for binary
         if (read_ptr == nullptr) {
             perror(data_filename.c_str());
             exit(1);
@@ -232,8 +232,8 @@ int main(int argc, char* argv[])
         datarate = rate;
 
     if (rate == 0 || freq == 0) {
-            printf("Frequency and sample rate need to be specified.\n");
-            exit(1);
+        printf("Frequency and sample rate need to be specified.\n");
+        exit(1);
     }
 
     // if (dual_chan) {
@@ -272,16 +272,16 @@ int main(int argc, char* argv[])
     }
 
     // ZMQ
-    void *context = zmq_ctx_new();
+    void *context   = zmq_ctx_new();
     void *publisher = zmq_socket(context, ZMQ_PUB);
-    int rc = zmq_setsockopt(publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    int rc          = zmq_setsockopt(publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     // deliver what is still queued on exit, including the end of transmit
     int linger = 2000;
-    rc = zmq_setsockopt(publisher, ZMQ_LINGER, &linger, sizeof linger);
+    rc         = zmq_setsockopt(publisher, ZMQ_LINGER, &linger, sizeof linger);
     assert(rc == 0);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(port);
-    rc = zmq_connect(publisher, connect_string.c_str());
+    rc                         = zmq_connect(publisher, connect_string.c_str());
     assert(rc == 0);
 
     // stdin binary
@@ -302,7 +302,7 @@ int main(int argc, char* argv[])
 
     if (read_stdin) {
         // now
-        t1 = vrt_time_now();
+        t1       = vrt_time_now();
         timed_tx = false;
     } else {
         // from SigMF
@@ -314,12 +314,12 @@ int main(int argc, char* argv[])
 
     if (tx_int > 0) {
         timed_tx = true;
-        t1 = vrt_time_now();
+        t1       = vrt_time_now();
         printf("    now: %li\n", (long int)t1.seconds);
         // leave room for the full lead
         t1.frac_ps += (uint64_t)((tx_lead + 100) * 1e9);
         vrt_time_normalize(&t1);
-        time_t integer_time_tx = tx_int*(t1.seconds / tx_int) + tx_int;
+        time_t integer_time_tx = tx_int * (t1.seconds / tx_int) + tx_int;
         printf("tx time: %li\n", integer_time_tx);
         t1.seconds = integer_time_tx;
         t1.frac_ps = 0;
@@ -334,10 +334,9 @@ int main(int argc, char* argv[])
             exit(1);
         }
         // Print parsed time
-        std::cout << "UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps)
-                  << std::endl;
+        std::cout << "UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps) << std::endl;
 
-        t1 = utc_time;
+        t1       = utc_time;
         timed_tx = true;
     }
 
@@ -353,20 +352,19 @@ int main(int argc, char* argv[])
 
     if (timed_tx) {
         const struct vrt_time_ps now_ps = vrt_time_now();
-        const double time_to_start = (double)(t1.seconds - now_ps.seconds)
-                                     + ((double)t1.frac_ps - (double)now_ps.frac_ps) / 1e12;
+        const double time_to_start =
+            (double)(t1.seconds - now_ps.seconds) + ((double)t1.frac_ps - (double)now_ps.frac_ps) / 1e12;
         if (time_to_start <= 0) {
             printf("Start time in the past\n");
             exit(1);
         }
         if (time_to_start < tx_lead / 1000.0) {
-            printf("Warning: start time is only %.0f ms away, less than the TX lead.\n",
-                   time_to_start * 1000.0);
+            printf("Warning: start time is only %.0f ms away, less than the TX lead.\n", time_to_start * 1000.0);
         }
-        anchor = std::chrono::steady_clock::now()
-                 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                     std::chrono::duration<double>(time_to_start))
-                 - lead;
+        anchor = std::chrono::steady_clock::now() +
+                 std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                     std::chrono::duration<double>(time_to_start)) -
+                 lead;
     }
 
     // time keeping
@@ -378,17 +376,16 @@ int main(int argc, char* argv[])
 
     unsigned long long last_update_samps = 0;
 
-    uint32_t frame_count = 0;
-    uint64_t samples_sent = 0;
-    uint64_t late_packets = 0;
-    bool first_frame = true;
-    bool context_changed = true;
+    uint32_t frame_count   = 0;
+    uint64_t samples_sent  = 0;
+    uint64_t late_packets  = 0;
+    bool first_frame       = true;
+    bool context_changed   = true;
     bool read_since_rewind = false;
 
     // VITA 49.2 context, timestamped with the time of the next sample
     auto send_context_packet = [&](uint8_t user_defined) {
-        const struct vrt_time_ps vrt_time =
-            vrt_time_add_samples(time_first_sample, samples_sent, datarate);
+        const struct vrt_time_ps vrt_time = vrt_time_add_samples(time_first_sample, samples_sent, datarate);
 
         /* Initialize to reasonable values */
         struct vrt_packet pc;
@@ -397,56 +394,56 @@ int main(int argc, char* argv[])
         /* VRT Configure. Note that context packets cannot have a trailer word. */
         vrt_init_context_packet(&pc);
 
-        pc.fields.integer_seconds_timestamp = vrt_time.seconds;
+        pc.fields.integer_seconds_timestamp    = vrt_time.seconds;
         pc.fields.fractional_seconds_timestamp = vrt_time.frac_ps;
 
         pc.fields.stream_id = 1;
 
         if (freq != 0) {
-            pc.if_context.has.rf_reference_frequency = true;
-            pc.if_context.rf_reference_frequency            = freq;
-            pc.if_context.rf_reference_frequency_offset     = 0;
-            pc.if_context.if_reference_frequency            = 0; // Zero-IF
+            pc.if_context.has.rf_reference_frequency    = true;
+            pc.if_context.rf_reference_frequency        = freq;
+            pc.if_context.rf_reference_frequency_offset = 0;
+            pc.if_context.if_reference_frequency        = 0;  // Zero-IF
             if (vm.count("tx-lo-offset")) {
                 pc.if_context.has.if_band_offset = true;
-                pc.if_context.if_band_offset = tx_lo_offset;
+                pc.if_context.if_band_offset     = tx_lo_offset;
             } else {
                 pc.if_context.has.if_band_offset = false;
             }
         } else {
             pc.if_context.has.rf_reference_frequency = false;
-            pc.if_context.has.if_band_offset = false;
+            pc.if_context.has.if_band_offset         = false;
         }
 
-        pc.if_context.has.gain = true;
-        pc.if_context.gain.stage1                       = gain;
-        pc.if_context.gain.stage2                       = 0;
+        pc.if_context.has.gain    = true;
+        pc.if_context.gain.stage1 = gain;
+        pc.if_context.gain.stage2 = 0;
 
-        pc.if_context.bandwidth                         = bw;
-        pc.if_context.sample_rate                       = rate;
+        pc.if_context.bandwidth   = bw;
+        pc.if_context.sample_rate = rate;
 
         if (not context_changed)
             pc.if_context.context_field_change_indicator = false;
         else {
             pc.if_context.context_field_change_indicator = true;
-            context_changed = false;
+            context_changed                              = false;
         }
 
         if (timed_tx) {
             pc.if_context.state_and_event_indicators.has.calibrated_time = true;
-            pc.if_context.state_and_event_indicators.calibrated_time = true;
+            pc.if_context.state_and_event_indicators.calibrated_time     = true;
         }
 
         // 0x1 start of transmission, 0x2 end of transmission
         pc.if_context.state_and_event_indicators.user_defined = user_defined;
 
         pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-        int32_t rv = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
+        int32_t rv             = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
         if (rv < 0) {
             fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
             return;
         }
-        zmq_send (publisher, buffer, rv*4, 0);
+        zmq_send(publisher, buffer, rv * 4, 0);
 
         // if (dual_chan) {
         //     // duplicate context of channel 0 on channel 1
@@ -485,9 +482,8 @@ int main(int argc, char* argv[])
             anchor = std::chrono::steady_clock::now() - lead;
 
         // wait for the send time of these samples
-        const auto send_time = anchor
-                               + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                   std::chrono::duration<double>((double)samples_sent / datarate));
+        const auto send_time = anchor + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                            std::chrono::duration<double>((double)samples_sent / datarate));
         if (not wait_until(send_time))
             break;
 
@@ -503,8 +499,8 @@ int main(int argc, char* argv[])
         }
 
         if (first_frame) {
-            start_time = now;
-            last_update = now;
+            start_time   = now;
+            last_update  = now;
             last_context = now;
             send_context_packet(0x1);
         } else if (send_context and now - last_context > std::chrono::milliseconds(VRT_CONTEXT_INTERVAL)) {
@@ -512,28 +508,25 @@ int main(int argc, char* argv[])
             send_context_packet(0x0);
         }
 
-        const struct vrt_time_ps vrt_time =
-            vrt_time_add_samples(time_first_sample, samples_sent, datarate);
+        const struct vrt_time_ps vrt_time = vrt_time_add_samples(time_first_sample, samples_sent, datarate);
 
         if (first_frame) {
-            std::cout << boost::format(
-                             "First frame: %u samples, %u full secs, %.09f frac secs")
-                             % (num_words_read) % vrt_time.seconds
-                             % ((double)vrt_time.frac_ps/1e12)
+            std::cout << boost::format("First frame: %u samples, %u full secs, %.09f frac secs") % (num_words_read) %
+                             vrt_time.seconds % ((double)vrt_time.frac_ps / 1e12)
                       << std::endl;
             first_frame = false;
         }
 
-        p.fields.stream_id = 1;
-        p.body = samples;
-        p.words_body = num_words_read;
-        p.header.packet_size = num_words_read + packet_overhead;
-        p.header.packet_count = (uint8_t)frame_count%16;
-        p.fields.integer_seconds_timestamp = vrt_time.seconds;
+        p.fields.stream_id                    = 1;
+        p.body                                = samples;
+        p.words_body                          = num_words_read;
+        p.header.packet_size                  = num_words_read + packet_overhead;
+        p.header.packet_count                 = (uint8_t)frame_count % 16;
+        p.fields.integer_seconds_timestamp    = vrt_time.seconds;
         p.fields.fractional_seconds_timestamp = vrt_time.frac_ps;
 
         zmq_msg_t msg;
-        zmq_msg_init_size (&msg, p.header.packet_size*4);
+        zmq_msg_init_size(&msg, p.header.packet_size * 4);
 
         int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), p.header.packet_size, true);
         if (rv < 0) {
@@ -577,32 +570,30 @@ int main(int argc, char* argv[])
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
 
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (size_t i=0; i<num_words_read; i++ ) {
+                for (size_t i = 0; i < num_words_read; i++) {
                     auto sample_i = get_abs_val(samples[i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/num_words_read;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/num_words_read) << "% I clip.";
+                sum_i = sum_i / num_words_read;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / num_words_read) << "% I clip.";
                 std::cout << std::endl;
-
             }
         }
     }
@@ -617,17 +608,14 @@ int main(int argc, char* argv[])
     const auto actual_stop_time = std::chrono::steady_clock::now();
 
     if (late_packets > 0) {
-        printf("Warning: %llu packets were sent later than the TX lead allows.\n",
-               (unsigned long long)late_packets);
+        printf("Warning: %llu packets were sent later than the TX lead allows.\n", (unsigned long long)late_packets);
     }
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Sent %d samples in %f seconds.") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Sent %d samples in %f seconds.") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps." << std::endl;

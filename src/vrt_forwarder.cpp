@@ -21,7 +21,7 @@
 
 namespace po = boost::program_options;
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -49,24 +49,22 @@ int main(int argc, char* argv[])
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("(VRT) ZMQ forwarder. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application forwards (VRT) ZMQ.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application forwards (VRT) ZMQ.\n" << std::endl;
         return ~0;
     }
 
     void *context = zmq_ctx_new();
 
-    void *subscriber = zmq_socket(context, ZMQ_XSUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *subscriber           = zmq_socket(context, ZMQ_XSUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
 
     void *publisher = zmq_socket(context, ZMQ_XPUB);
-    rc = zmq_setsockopt (publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
-    connect_string = "tcp://*:" + std::to_string(pub_port);
-    rc = zmq_bind(publisher, connect_string.c_str());
+    rc              = zmq_setsockopt(publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    connect_string  = "tcp://*:" + std::to_string(pub_port);
+    rc              = zmq_bind(publisher, connect_string.c_str());
     assert(rc == 0);
 
     zmq_proxy(subscriber, publisher, NULL);
@@ -76,5 +74,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

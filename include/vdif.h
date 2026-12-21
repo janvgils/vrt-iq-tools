@@ -38,13 +38,8 @@ struct vdif_header {
  * written once. Words 4-7 are the extended user data, all zero for EDV 0
  * (Note 9). For complex data, bits is the number of bits in one component, not
  * in the complete sample (Note 7). */
-static inline void vdif_init_header(struct vdif_header* h,
-                                    uint32_t            payload_bytes,
-                                    uint32_t            bits,
-                                    bool                is_complex,
-                                    uint32_t            log2_channels,
-                                    uint16_t            station_id,
-                                    uint16_t            thread_id)
+static inline void vdif_init_header(struct vdif_header *h, uint32_t payload_bytes, uint32_t bits, bool is_complex,
+                                    uint32_t log2_channels, uint16_t station_id, uint16_t thread_id)
 {
     memset(h, 0, sizeof(*h));
 
@@ -57,14 +52,14 @@ static inline void vdif_init_header(struct vdif_header* h,
 
 /* The reference epoch in Word 1 is static as well, but is only known once the
  * first timestamp has been seen. */
-static inline void vdif_set_epoch(struct vdif_header* h, uint8_t epoch)
+static inline void vdif_set_epoch(struct vdif_header *h, uint8_t epoch)
 {
     h->word[1] = (h->word[1] & 0x00FFFFFF) | (((uint32_t)epoch & 0x3F) << 24);
 }
 
 /* Words 0 and 1 are the only ones that change per frame. Bits 31-30 of Word 1
  * are unassigned and are left at zero. */
-static inline void vdif_set_time(struct vdif_header* h, uint32_t seconds, uint32_t frame, bool invalid)
+static inline void vdif_set_time(struct vdif_header *h, uint32_t seconds, uint32_t frame, bool invalid)
 {
     h->word[0] = (invalid ? (1u << 31) : 0u) | (seconds & 0x3FFFFFFF);
     h->word[1] = (h->word[1] & 0x3F000000) | (frame & 0x00FFFFFF);
@@ -76,10 +71,10 @@ static inline void vdif_set_time(struct vdif_header* h, uint32_t seconds, uint32
  * as a difference. Note that the seconds field counts all seconds including
  * leap seconds, where Unix time repeats one, so the two only agree as long as
  * no leap second falls between the epoch and the recording. */
-static inline bool vdif_epoch_from_unix(int64_t t, uint8_t* epoch, int64_t* epoch_start)
+static inline bool vdif_epoch_from_unix(int64_t t, uint8_t *epoch, int64_t *epoch_start)
 {
     const time_t tt = (time_t)t;
-    struct tm    g;
+    struct tm g;
 
     if (gmtime_r(&tt, &g) == NULL)
         return false;
@@ -125,12 +120,9 @@ static inline uint32_t vdif_gcd(uint32_t a, uint32_t b)
  *
  * bits_per_sample is the length of a complete sample, so twice the component
  * size for complex data. */
-static inline bool vdif_solve_geometry(uint32_t  sample_rate,
-                                       uint32_t  bits_per_sample,
-                                       uint32_t  target_payload_bytes,
-                                       uint32_t* payload_bytes,
-                                       uint32_t* samples_per_frame,
-                                       uint32_t* frames_per_second)
+static inline bool vdif_solve_geometry(uint32_t sample_rate, uint32_t bits_per_sample, uint32_t target_payload_bytes,
+                                       uint32_t *payload_bytes, uint32_t *samples_per_frame,
+                                       uint32_t *frames_per_second)
 {
     if (sample_rate == 0 or bits_per_sample == 0)
         return false;
@@ -185,9 +177,9 @@ static inline bool vdif_solve_geometry(uint32_t  sample_rate,
 
 /* Read n bits (at most 32) at an arbitrary bit position of a packed stream. The
  * second word is only touched when the field really extends into it. */
-static inline uint32_t vdif_get_bits(const uint32_t* src, size_t bit, unsigned n)
+static inline uint32_t vdif_get_bits(const uint32_t *src, size_t bit, unsigned n)
 {
-    const size_t   w  = bit / 32;
+    const size_t w    = bit / 32;
     const unsigned sh = (unsigned)(bit % 32);
 
     uint32_t v = src[w] >> sh;
@@ -200,9 +192,9 @@ static inline uint32_t vdif_get_bits(const uint32_t* src, size_t bit, unsigned n
 
 /* Insert n bits (at most 32) at an arbitrary bit position. The destination is
  * expected to be zeroed. */
-static inline void vdif_put_bits(uint32_t* dst, size_t bit, uint32_t v, unsigned n)
+static inline void vdif_put_bits(uint32_t *dst, size_t bit, uint32_t v, unsigned n)
 {
-    const size_t   w  = bit / 32;
+    const size_t w    = bit / 32;
     const unsigned sh = (unsigned)(bit % 32);
 
     dst[w] |= v << sh;
@@ -216,11 +208,7 @@ static inline void vdif_put_bits(uint32_t* dst, size_t bit, uint32_t v, unsigned
  * rule 3), so this moves samples without touching their values. Whole words are
  * copied directly when both ends happen to be word aligned, which is the common
  * case. The destination is expected to be zeroed. */
-static inline void vdif_copy_bits(uint32_t*       dst,
-                                  size_t          dst_bit,
-                                  const uint32_t* src,
-                                  size_t          src_bit,
-                                  size_t          nbits)
+static inline void vdif_copy_bits(uint32_t *dst, size_t dst_bit, const uint32_t *src, size_t src_bit, size_t nbits)
 {
     if (dst_bit % 32 == 0 and src_bit % 32 == 0) {
         const size_t words = nbits / 32;
@@ -244,11 +232,11 @@ static inline void vdif_copy_bits(uint32_t*       dst,
  * below the ASCII value of '0' (Note 8). Something that parses as a number is
  * taken as one, so that a numeric identifier is never turned into two
  * characters by accident. */
-static inline bool vdif_parse_station_id(const std::string& s, uint16_t* station_id, bool* is_ascii)
+static inline bool vdif_parse_station_id(const std::string &s, uint16_t *station_id, bool *is_ascii)
 {
     try {
-        size_t              end = 0;
-        const unsigned long v   = std::stoul(s, &end, 0);
+        size_t end            = 0;
+        const unsigned long v = std::stoul(s, &end, 0);
         if (end == s.size()) {
             if (v > 0xFFFF)
                 return false;
@@ -260,7 +248,7 @@ static inline bool vdif_parse_station_id(const std::string& s, uint16_t* station
         /* Not a number, try the ASCII form below */
     }
 
-    if (s.size() == 2 and (unsigned char)s[0] >= '0') {
+    if (s.size() == 2 and (unsigned char) s[0] >= '0') {
         *station_id = (uint16_t)(((unsigned char)s[0] << 8) | (unsigned char)s[1]);
         *is_ascii   = true;
         return true;

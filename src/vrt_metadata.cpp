@@ -54,24 +54,25 @@ inline float get_abs_val(std::complex<int8_t> t)
     return std::fabs(t.real());
 }
 
-float haversine(float dec1, float dec2, float ra1, float ra2) {
+float haversine(float dec1, float dec2, float ra1, float ra2)
+{
 
     float dec_delta = dec2 - dec1;
-    float ra_delta = ra2 - ra1;
+    float ra_delta  = ra2 - ra1;
 
-    float a =
-      pow(sin(dec_delta / 2), 2) + cos(dec1) * cos(dec2) * pow(sin(ra_delta / 2), 2);
+    float a = pow(sin(dec_delta / 2), 2) + cos(dec1) * cos(dec2) * pow(sin(ra_delta / 2), 2);
     float c = 2 * atan2(sqrt(a), sqrt(1 - a));
-    return(c);
+    return (c);
 }
 
-float bearing(float dec1, float dec2, float ra1, float ra2) {
+float bearing(float dec1, float dec2, float ra1, float ra2)
+{
 
-    float b = atan2(cos(dec1)*sin(dec2)-sin(dec1)*cos(dec2)*cos(ra2-ra1), sin(ra2-ra1)*cos(dec2));
+    float b = atan2(cos(dec1) * sin(dec2) - sin(dec1) * cos(dec2) * cos(ra2 - ra1), sin(ra2 - ra1) * cos(dec2));
     return b;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string zmq_address;
@@ -115,15 +116,17 @@ int main(int argc, char* argv[])
     // clang-format on
     po::variables_map vm;
     // po::store(po::parse_command_line(argc, argv, desc), vm);
-    po::store(po::command_line_parser(argc, argv).options(desc).style(po::command_line_style::unix_style ^ po::command_line_style::allow_short).run(), vm);
+    po::store(po::command_line_parser(argc, argv)
+                  .options(desc)
+                  .style(po::command_line_style::unix_style ^ po::command_line_style::allow_short)
+                  .run(),
+              vm);
     po::notify(vm);
 
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("Print VRT metadata as CSV. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application prints metadata from a VRT stream as CSV.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application prints metadata from a VRT stream as CSV.\n" << std::endl;
         return ~0;
     }
 
@@ -147,23 +150,23 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (zmq_split) {
         main_port += channel;
         vrt_packet.channel_filt = 1;
     } else {
-        vrt_packet.channel_filt = 1<<channel;
+        vrt_packet.channel_filt = 1 << channel;
     }
 
     // ZMQ
 
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
@@ -171,25 +174,23 @@ int main(int argc, char* argv[])
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time =
-        start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
 
-    int64_t num_total_samps = 0;
-    int64_t samples_per_update = 0;
+    int64_t num_total_samps     = 0;
+    int64_t samples_per_update  = 0;
     int64_t samples_last_update = 0;
 
     // Track time and samps between updating the BW summary
     auto last_update                     = start_time;
     unsigned long long last_update_samps = 0;
 
-    bool start_rx = false;
+    bool start_rx                              = false;
     uint64_t last_fractional_seconds_timestamp = 0;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-           and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+           (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
         int len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -224,7 +225,7 @@ int main(int argc, char* argv[])
             printf("#   - {bandwidth: %.1f}\n", (float)vrt_context.bandwidth);
             printf("#   - {rx_gain: %.1f}\n", (float)vrt_context.gain);
             printf("#   - {reference: %s}\n", vrt_context.reflock == 1 ? "external" : "internal");
-            printf("#   - {time_source: %s}\n", vrt_context.time_cal == 1? "pps" : "internal");
+            printf("#   - {time_source: %s}\n", vrt_context.time_cal == 1 ? "pps" : "internal");
             if (vrt_context.timestamp_calibration_time != 0)
                 printf("#   - {cal_time: %u}\n", vrt_context.timestamp_calibration_time);
             printf("# - metadata: !!omap\n");
@@ -269,14 +270,19 @@ int main(int argc, char* argv[])
             if (log_freq_offset)
                 printf(", rf_freq_offset_hz");
             if (dt_trace)
-                printf(", ext_context_timestamp, current_az_deg, current_el_deg, current_az_error_deg, current_el_error_deg, current_az_speed_deg, current_el_speed_deg, current_az_offset_deg, current_el_offset_deg, current_ra_h, current_dec_deg, setpoint_ra_h, setpoint_dec_deg, radec_error_angle_deg, radec_error_bearing_deg, focusbox_mm");
+                printf(", ext_context_timestamp, current_az_deg, current_el_deg, current_az_error_deg, "
+                       "current_el_error_deg, current_az_speed_deg, current_el_speed_deg, current_az_offset_deg, "
+                       "current_el_offset_deg, current_ra_h, current_dec_deg, setpoint_ra_h, setpoint_dec_deg, "
+                       "radec_error_angle_deg, radec_error_bearing_deg, focusbox_mm");
             printf("\n");
             fflush(stdout);
         }
 
         if (vrt_packet.extended_context) {
             if (not dt_trace_warning_given and dt_ext_context.dt_ext_context_received and not dt_trace) {
-                std::cerr << "# WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?" << std::endl;
+                std::cerr
+                    << "# WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?"
+                    << std::endl;
                 dt_trace_warning_given = true;
             }
             dt_process(buffer, sizeof(buffer), &vrt_packet, &dt_ext_context);
@@ -285,33 +291,35 @@ int main(int argc, char* argv[])
         if (start_rx and vrt_packet.data) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
                     // if (int_interval && int(vrt_packet.integer_seconds_timestamp) % int(update_time) != 0) {
                     //     continue;
                     // }
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
+                    start_time  = now;
                 }
             }
 
             num_total_samps += vrt_packet.num_rx_samps;
 
-            if ( num_total_samps-samples_last_update >= samples_per_update || samples_last_update==0) {
+            if (num_total_samps - samples_last_update >= samples_per_update || samples_last_update == 0) {
 
-                uint64_t data_seconds = vrt_packet.integer_seconds_timestamp;
+                uint64_t data_seconds      = vrt_packet.integer_seconds_timestamp;
                 uint64_t data_frac_seconds = vrt_packet.fractional_seconds_timestamp;
 
-                printf("%lu.%09li", static_cast<unsigned long>(data_seconds), static_cast<long>(data_frac_seconds/1e3));
-                printf(", %lu.%09li", static_cast<unsigned long>(vrt_context.integer_seconds_timestamp), static_cast<long>(vrt_context.fractional_seconds_timestamp/1e3));
+                printf("%lu.%09li", static_cast<unsigned long>(data_seconds),
+                       static_cast<long>(data_frac_seconds / 1e3));
+                printf(", %lu.%09li", static_cast<unsigned long>(vrt_context.integer_seconds_timestamp),
+                       static_cast<long>(vrt_context.fractional_seconds_timestamp / 1e3));
                 printf(", %li", static_cast<long>(vrt_context.rf_freq));
                 printf(", %li", static_cast<long>(vrt_context.sample_rate));
                 printf(", %li", static_cast<long>(vrt_context.gain));
@@ -326,23 +334,23 @@ int main(int argc, char* argv[])
                         printf(", nan");
                 }
                 if (dt_trace) {
-                    printf(", %lu.%09li", static_cast<unsigned long>(dt_ext_context.integer_seconds_timestamp), static_cast<long>(dt_ext_context.fractional_seconds_timestamp/1e3));
+                    printf(", %lu.%09li", static_cast<unsigned long>(dt_ext_context.integer_seconds_timestamp),
+                           static_cast<long>(dt_ext_context.fractional_seconds_timestamp / 1e3));
                     printf(", %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f",
-                        ((180.0/M_PI)*dt_ext_context.azimuth),
-                        ((180.0/M_PI)*dt_ext_context.elevation),
-                        ((180.0/M_PI)*dt_ext_context.azimuth_error),
-                        ((180.0/M_PI)*dt_ext_context.elevation_error),
-                        ((180.0/M_PI)*dt_ext_context.azimuth_speed),
-                        ((180.0/M_PI)*dt_ext_context.elevation_speed),
-                        ((180.0/M_PI)*dt_ext_context.azimuth_offset),
-                        ((180.0/M_PI)*dt_ext_context.elevation_offset),
-                        ((12.0/M_PI)*dt_ext_context.ra_current),
-                        ((180.0/M_PI)*dt_ext_context.dec_current),
-                        ((12.0/M_PI)*dt_ext_context.ra_setpoint),
-                        ((180.0/M_PI)*dt_ext_context.dec_setpoint),
-                        ((180.0/M_PI)*haversine(dt_ext_context.dec_setpoint, dt_ext_context.dec_current, dt_ext_context.ra_setpoint, dt_ext_context.ra_current)),
-                        ((180.0/M_PI)*bearing(dt_ext_context.dec_setpoint, dt_ext_context.dec_current, dt_ext_context.ra_setpoint, dt_ext_context.ra_current)),
-                        dt_ext_context.focusbox);
+                           ((180.0 / M_PI) * dt_ext_context.azimuth), ((180.0 / M_PI) * dt_ext_context.elevation),
+                           ((180.0 / M_PI) * dt_ext_context.azimuth_error),
+                           ((180.0 / M_PI) * dt_ext_context.elevation_error),
+                           ((180.0 / M_PI) * dt_ext_context.azimuth_speed),
+                           ((180.0 / M_PI) * dt_ext_context.elevation_speed),
+                           ((180.0 / M_PI) * dt_ext_context.azimuth_offset),
+                           ((180.0 / M_PI) * dt_ext_context.elevation_offset),
+                           ((12.0 / M_PI) * dt_ext_context.ra_current), ((180.0 / M_PI) * dt_ext_context.dec_current),
+                           ((12.0 / M_PI) * dt_ext_context.ra_setpoint), ((180.0 / M_PI) * dt_ext_context.dec_setpoint),
+                           ((180.0 / M_PI) * haversine(dt_ext_context.dec_setpoint, dt_ext_context.dec_current,
+                                                       dt_ext_context.ra_setpoint, dt_ext_context.ra_current)),
+                           ((180.0 / M_PI) * bearing(dt_ext_context.dec_setpoint, dt_ext_context.dec_current,
+                                                     dt_ext_context.ra_setpoint, dt_ext_context.ra_current)),
+                           dt_ext_context.focusbox);
                 }
 
                 printf("\n");
@@ -350,7 +358,6 @@ int main(int argc, char* argv[])
 
                 samples_last_update = num_total_samps;
             }
-
         }
 
         if (progress) {
@@ -358,32 +365,30 @@ int main(int argc, char* argv[])
                 last_update_samps += vrt_packet.num_rx_samps;
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "# " << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (int i=0; i<vrt_packet.num_rx_samps; i++ ) {
-                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset+i]);
+                for (int i = 0; i < vrt_packet.num_rx_samps; i++) {
+                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset + i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/vrt_packet.num_rx_samps;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/vrt_packet.num_rx_samps) << "% I clip, ";
+                sum_i = sum_i / vrt_packet.num_rx_samps;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / vrt_packet.num_rx_samps) << "% I clip, ";
                 std::cout << std::endl;
-
             }
         }
     }
@@ -392,5 +397,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

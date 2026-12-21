@@ -54,19 +54,15 @@ static UHD_INLINE boost::uint32_t GPIO_BIT(const size_t x)
     return (1 << x);
 }
 
-typedef std::function<uhd::sensor_value_t(const std::string&)> get_sensor_fn_t;
+typedef std::function<uhd::sensor_value_t(const std::string &)> get_sensor_fn_t;
 
-bool check_locked_sensor(std::vector<std::string> sensor_names,
-    const char* sensor_name,
-    get_sensor_fn_t get_sensor_fn,
-    double setup_time)
+bool check_locked_sensor(std::vector<std::string> sensor_names, const char *sensor_name, get_sensor_fn_t get_sensor_fn,
+                         double setup_time)
 {
-    if (std::find(sensor_names.begin(), sensor_names.end(), sensor_name)
-        == sensor_names.end())
+    if (std::find(sensor_names.begin(), sensor_names.end(), sensor_name) == sensor_names.end())
         return false;
 
-    auto setup_timeout = std::chrono::steady_clock::now()
-                         + std::chrono::milliseconds(int64_t(setup_time * 1000));
+    auto setup_timeout = std::chrono::steady_clock::now() + std::chrono::milliseconds(int64_t(setup_time * 1000));
     bool lock_detected = false;
 
     std::cout << boost::format("Waiting for \"%s\": ") % sensor_name;
@@ -85,9 +81,7 @@ bool check_locked_sensor(std::vector<std::string> sensor_names,
             if (std::chrono::steady_clock::now() > setup_timeout) {
                 std::cout << std::endl;
                 throw std::runtime_error(
-                    str(boost::format(
-                            "timed out waiting for consecutive locks on sensor \"%s\"")
-                        % sensor_name));
+                    str(boost::format("timed out waiting for consecutive locks on sensor \"%s\"") % sensor_name));
             }
             std::cout << "_";
             std::cout.flush();
@@ -98,31 +92,20 @@ bool check_locked_sensor(std::vector<std::string> sensor_names,
     return true;
 }
 
-
 // A command time applies to every command that follows it, from any thread, and
 // a timed command holds up the commands queued behind it. Commands that must not
 // pick up the command time of the transmit thread are issued under this lock.
 static std::mutex usrp_cmd_mutex;
 
-static std::string format_time(const uhd::time_spec_t& t)
+static std::string format_time(const uhd::time_spec_t &t)
 {
-    return str(boost::format("%d.%06d") % t.get_full_secs()
-               % (int64_t)std::floor(t.get_frac_secs() * 1e6));
+    return str(boost::format("%d.%06d") % t.get_full_secs() % (int64_t)std::floor(t.get_frac_secs() * 1e6));
 }
 
-void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
-                     uhd::tx_streamer::sptr tx_streamer,
-                     void *zmq_transmit,
-                     double tx_freq,
-                     double tx_lo_offset,
-                     double tx_gain,
-                     bool enable_gpio,
-                     double gpio_delay,
-                     std::vector<size_t> tx_channel_nums,
-                     size_t active_tx_chan,
-                     size_t active_tx_index,
-                     bool priority)
-   {
+void transmit_worker(uhd::usrp::multi_usrp::sptr usrp, uhd::tx_streamer::sptr tx_streamer, void *zmq_transmit,
+                     double tx_freq, double tx_lo_offset, double tx_gain, bool enable_gpio, double gpio_delay,
+                     std::vector<size_t> tx_channel_nums, size_t active_tx_chan, size_t active_tx_index, bool priority)
+{
 
     // the transmit stream should not be interrupted by the receive thread
     if (priority)
@@ -134,12 +117,12 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
     std::vector<std::complex<short>> buff(VRT_SAMPLES_PER_PACKET);
     // the AD9361 needs as many TX as RX channels, unused channels transmit zeros
     std::vector<std::complex<short>> zero_buff(VRT_SAMPLES_PER_PACKET, std::complex<short>(0, 0));
-    std::vector<std::complex<short>*> buffs(tx_channel_nums.size(), &zero_buff.front());
+    std::vector<std::complex<short> *> buffs(tx_channel_nums.size(), &zero_buff.front());
     buffs[active_tx_index] = &buff.front();
     // all channels zero, to fill the samples of lost packets
-    const std::vector<std::complex<short>*> zero_buffs(tx_channel_nums.size(), &zero_buff.front());
+    const std::vector<std::complex<short> *> zero_buffs(tx_channel_nums.size(), &zero_buff.front());
     // pointers into the remainder of a partial send
-    std::vector<std::complex<short>*> send_buffs(buffs);
+    std::vector<std::complex<short> *> send_buffs(buffs);
 
     uint32_t tx_zmq_buffer[VRT_DATA_PACKET_SIZE];
 
@@ -151,9 +134,9 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
     std::string gpio = "FP0";
 
     //configure GPIO
-    uint32_t gpio_bit = 0;
-    uint32_t duplex_bit = 1;
-    size_t num_bits = 6;
+    uint32_t gpio_bit    = 0;
+    uint32_t duplex_bit  = 1;
+    size_t num_bits      = 6;
     boost::uint32_t mask = (1 << num_bits) - 1;
 
     const uhd::time_spec_t gpio_advance(enable_gpio ? gpio_delay / 1000.0 : 0.0);
@@ -168,7 +151,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
         std::lock_guard<std::mutex> lock(usrp_cmd_mutex);
 
         //set data direction register (DDR)
-        usrp->set_gpio_attr(gpio, "DDR", (GPIO_BIT(gpio_bit)|GPIO_BIT(duplex_bit)), mask);
+        usrp->set_gpio_attr(gpio, "DDR", (GPIO_BIT(gpio_bit) | GPIO_BIT(duplex_bit)), mask);
 
         //set control register
         usrp->set_gpio_attr(gpio, "CTRL", GPIO_BIT(duplex_bit), mask);
@@ -182,7 +165,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
 
     // Switch the GPIO at the given device time, the command time is cleared again
     // so later commands are not timed
-    auto set_gpio_at = [&](bool on, const uhd::time_spec_t& at) {
+    auto set_gpio_at = [&](bool on, const uhd::time_spec_t &at) {
         std::lock_guard<std::mutex> lock(usrp_cmd_mutex);
         usrp->set_command_time(at);
         usrp->set_gpio_attr(gpio, "OUT", on ? GPIO_BIT(gpio_bit) : 0, GPIO_BIT(gpio_bit));
@@ -192,14 +175,14 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
     // Burst state. The burst timeline follows the stream timestamps: the samples
     // at stream time ref_ts + n transmit at burst_start + n, lost packets are
     // filled with zeros to keep it that way.
-    bool in_burst = false;
+    bool in_burst      = false;
     bool drop_reported = false;
     uhd::time_spec_t burst_start;
     struct vrt_time_ps ref_ts = {0, 0};
-    uint64_t ref_samples = 0;
-    uint64_t burst_samples = 0;     // handed to the device, zero fill included
-    uint64_t fill_samples = 0;
-    uint64_t dropped_packets = 0;
+    uint64_t ref_samples      = 0;
+    uint64_t burst_samples    = 0;  // handed to the device, zero fill included
+    uint64_t fill_samples     = 0;
+    uint64_t dropped_packets  = 0;
     // the rate of the stream timestamps, from the start of transmission context
     double stream_rate = sample_rate;
 
@@ -208,7 +191,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
 
     // Send all samples. A timeout only means the device has no room yet, for
     // instance while it waits for the start time, so the send is retried.
-    auto send_all = [&](const std::vector<std::complex<short>*>& b, size_t n) {
+    auto send_all = [&](const std::vector<std::complex<short> *> &b, size_t n) {
         size_t sent = 0;
         while (sent < n and not stop_signal_called) {
             for (size_t i = 0; i < b.size(); i++) {
@@ -235,16 +218,14 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
     // Compare a stream timestamp with the burst timeline. Fills a gap with zeros
     // and returns true when the samples at ts continue the burst, false when they
     // lie before what was sent already.
-    auto align_to = [&](const struct vrt_time_ps& ts) {
-        const struct vrt_time_ps expected =
-            vrt_time_add_samples(ref_ts, burst_samples - ref_samples, stream_rate);
-        const int64_t diff_ps = vrt_time_diff_ps(ts, expected);
-        const int64_t gap = std::llround((double)diff_ps * 1e-12 * stream_rate);
+    auto align_to = [&](const struct vrt_time_ps &ts) {
+        const struct vrt_time_ps expected = vrt_time_add_samples(ref_ts, burst_samples - ref_samples, stream_rate);
+        const int64_t diff_ps             = vrt_time_diff_ps(ts, expected);
+        const int64_t gap                 = std::llround((double)diff_ps * 1e-12 * stream_rate);
 
         if (diff_ps >= max_gap_ps or diff_ps <= -max_gap_ps) {
-            printf("Warning: timestamp jump of %.3f s, restarting the burst timeline.\n",
-                   (double)diff_ps * 1e-12);
-            ref_ts = ts;
+            printf("Warning: timestamp jump of %.3f s, restarting the burst timeline.\n", (double)diff_ps * 1e-12);
+            ref_ts      = ts;
             ref_samples = burst_samples;
             return true;
         }
@@ -253,8 +234,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
             send_zeros(gap);
             fill_samples += gap;
         } else if (gap < 0) {
-            printf("Warning: packet %lld samples before the burst timeline, dropped.\n",
-                   (long long)-gap);
+            printf("Warning: packet %lld samples before the burst timeline, dropped.\n", (long long)-gap);
             return false;
         }
         return true;
@@ -266,7 +246,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
             metadata.end_of_burst   = true;
             metadata.has_time_spec  = false;
             tx_streamer->send(zero_buffs, 0, metadata);
-            metadata.end_of_burst   = false;
+            metadata.end_of_burst = false;
         }
 
         const uhd::time_spec_t stop_time =
@@ -276,9 +256,8 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
             set_gpio_at(false, stop_time + gpio_advance);
         }
 
-        printf("End transmit: %llu samples (%llu zero filled), stop at %s",
-               (unsigned long long)burst_samples, (unsigned long long)fill_samples,
-               format_time(stop_time).c_str());
+        printf("End transmit: %llu samples (%llu zero filled), stop at %s", (unsigned long long)burst_samples,
+               (unsigned long long)fill_samples, format_time(stop_time).c_str());
         if (enable_gpio)
             printf(", GPIO off at %s", format_time(stop_time + gpio_advance).c_str());
         printf(".\n");
@@ -293,32 +272,32 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
         uhd::async_metadata_t async_md;
         while (tx_streamer->recv_async_msg(async_md, 0.0)) {
             switch (async_md.event_code) {
-                case uhd::async_metadata_t::EVENT_CODE_BURST_ACK:
-                    if (late) {
-                        printf("Warning: burst started late, the device dropped its samples.\n");
-                    }
-                    if (underflows or seq_errors) {
-                        printf("Warning: burst had %llu underflows and %llu sequence errors, "
-                               "it no longer matches its timestamps and the GPIO.\n",
-                               (unsigned long long)underflows, (unsigned long long)seq_errors);
-                    }
-                    if (not (late or underflows or seq_errors)) {
-                        printf("Burst acknowledged, no errors.\n");
-                    }
-                    break;
-                case uhd::async_metadata_t::EVENT_CODE_UNDERFLOW:
-                case uhd::async_metadata_t::EVENT_CODE_UNDERFLOW_IN_PACKET:
-                    underflows++;
-                    break;
-                case uhd::async_metadata_t::EVENT_CODE_TIME_ERROR:
-                    late++;
-                    break;
-                case uhd::async_metadata_t::EVENT_CODE_SEQ_ERROR:
-                case uhd::async_metadata_t::EVENT_CODE_SEQ_ERROR_IN_BURST:
-                    seq_errors++;
-                    break;
-                default:
-                    break;
+            case uhd::async_metadata_t::EVENT_CODE_BURST_ACK:
+                if (late) {
+                    printf("Warning: burst started late, the device dropped its samples.\n");
+                }
+                if (underflows or seq_errors) {
+                    printf("Warning: burst had %llu underflows and %llu sequence errors, "
+                           "it no longer matches its timestamps and the GPIO.\n",
+                           (unsigned long long)underflows, (unsigned long long)seq_errors);
+                }
+                if (not(late or underflows or seq_errors)) {
+                    printf("Burst acknowledged, no errors.\n");
+                }
+                break;
+            case uhd::async_metadata_t::EVENT_CODE_UNDERFLOW:
+            case uhd::async_metadata_t::EVENT_CODE_UNDERFLOW_IN_PACKET:
+                underflows++;
+                break;
+            case uhd::async_metadata_t::EVENT_CODE_TIME_ERROR:
+                late++;
+                break;
+            case uhd::async_metadata_t::EVENT_CODE_SEQ_ERROR:
+            case uhd::async_metadata_t::EVENT_CODE_SEQ_ERROR_IN_BURST:
+                seq_errors++;
+                break;
+            default:
+                break;
             }
         }
 
@@ -337,8 +316,8 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
         struct vrt_fields f;
 
         int32_t offset = 0;
-        int32_t size = len / 4;
-        int32_t rv = vrt_read_header(tx_zmq_buffer + offset, size - offset, &h, true);
+        int32_t size   = len / 4;
+        int32_t rv     = vrt_read_header(tx_zmq_buffer + offset, size - offset, &h, true);
 
         /* Parse header */
         if (rv < 0) {
@@ -360,8 +339,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
         }
         offset += rv;
 
-        const struct vrt_time_ps packet_ts = {(int64_t)f.integer_seconds_timestamp,
-                                              f.fractional_seconds_timestamp};
+        const struct vrt_time_ps packet_ts = {(int64_t)f.integer_seconds_timestamp, f.fractional_seconds_timestamp};
 
         if (h.packet_type == VRT_PT_IF_DATA_WITH_STREAM_ID) {
 
@@ -410,8 +388,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                 if (c.has.rf_reference_frequency) {
                     if (tx_freq != (double)round(c.rf_reference_frequency)) {
                         tx_freq = (double)round(c.rf_reference_frequency);
-                        std::cout << boost::format("    Setting TX Freq: %f MHz...") % (tx_freq / 1e6)
-                                  << std::endl;
+                        std::cout << boost::format("    Setting TX Freq: %f MHz...") % (tx_freq / 1e6) << std::endl;
                         std::cout << boost::format("    Setting TX LO Offset: %f MHz...") % (lo_offset / 1e6)
                                   << std::endl;
                         uhd::tune_request_t tune_request(tx_freq, lo_offset);
@@ -420,8 +397,8 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                         for (size_t ch = 0; ch < tx_channel_nums.size(); ch++) {
                             usrp->set_tx_freq(tune_request, tx_channel_nums[ch]);
                         }
-                        std::cout << boost::format("    Actual TX Freq: %f MHz...")
-                                         % (usrp->get_tx_freq(active_tx_chan) / 1e6)
+                        std::cout << boost::format("    Actual TX Freq: %f MHz...") %
+                                         (usrp->get_tx_freq(active_tx_chan) / 1e6)
                                   << std::endl;
                     }
                 }
@@ -430,8 +407,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                         tx_gain = c.gain.stage1;
                         std::cout << boost::format("    Setting TX Gain: %f dB...") % tx_gain << std::endl;
                         usrp->set_tx_gain(tx_gain, active_tx_chan);
-                        std::cout << boost::format("    Actual TX Gain: %f dB...")
-                                         % usrp->get_tx_gain(active_tx_chan)
+                        std::cout << boost::format("    Actual TX Gain: %f dB...") % usrp->get_tx_gain(active_tx_chan)
                                   << std::endl;
                     }
                 }
@@ -446,8 +422,7 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                 }
 
                 if (c.has.sample_rate and std::fabs(c.sample_rate - sample_rate) > 0.5) {
-                    printf("Warning: stream sample rate %f differs from the TX rate %f.\n",
-                           c.sample_rate, sample_rate);
+                    printf("Warning: stream sample rate %f differs from the TX rate %f.\n", c.sample_rate, sample_rate);
                 }
 
                 uhd::time_spec_t now;
@@ -456,12 +431,11 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                     now = usrp->get_time_now();
                 }
 
-                const bool timed = c.state_and_event_indicators.has.calibrated_time
-                                   and c.state_and_event_indicators.calibrated_time;
+                const bool timed =
+                    c.state_and_event_indicators.has.calibrated_time and c.state_and_event_indicators.calibrated_time;
 
                 if (timed) {
-                    burst_start = uhd::time_spec_t((int64_t)packet_ts.seconds,
-                                                   (double)packet_ts.frac_ps / 1e12);
+                    burst_start = uhd::time_spec_t((int64_t)packet_ts.seconds, (double)packet_ts.frac_ps / 1e12);
                     if (burst_start - gpio_advance < now) {
                         printf("Warning: start time %s is too close, device time is %s.\n",
                                format_time(burst_start).c_str(), format_time(now).c_str());
@@ -480,18 +454,17 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
                 metadata.has_time_spec  = true;
                 metadata.time_spec      = burst_start;
 
-                in_burst = true;
+                in_burst      = true;
                 drop_reported = false;
-                stream_rate = (c.has.sample_rate and c.sample_rate > 0) ? c.sample_rate : sample_rate;
-                ref_ts = packet_ts;
-                ref_samples = 0;
+                stream_rate   = (c.has.sample_rate and c.sample_rate > 0) ? c.sample_rate : sample_rate;
+                ref_ts        = packet_ts;
+                ref_samples   = 0;
                 burst_samples = 0;
-                fill_samples = 0;
+                fill_samples  = 0;
                 underflows = late = seq_errors = 0;
 
-                printf("%s transmit at %s (device time %s)",
-                       timed ? "Timed" : "Untimed", format_time(burst_start).c_str(),
-                       format_time(now).c_str());
+                printf("%s transmit at %s (device time %s)", timed ? "Timed" : "Untimed",
+                       format_time(burst_start).c_str(), format_time(now).c_str());
                 if (enable_gpio)
                     printf(", GPIO on at %s", format_time(burst_start - gpio_advance).c_str());
                 printf(".\n");
@@ -527,15 +500,9 @@ void transmit_worker(uhd::usrp::multi_usrp::sptr usrp,
     }
 }
 
-
-void cw_transmit_worker(uhd::tx_streamer::sptr tx_streamer,
-                        double cw_amplitude,
-                        double cw_tone,
-                        double sample_rate,
-                        std::vector<size_t> tx_channel_nums,
-                        size_t active_tx_index,
-                        bool priority)
-   {
+void cw_transmit_worker(uhd::tx_streamer::sptr tx_streamer, double cw_amplitude, double cw_tone, double sample_rate,
+                        std::vector<size_t> tx_channel_nums, size_t active_tx_index, bool priority)
+{
 
     // a continuous stream should not be interrupted by the receive thread
     if (priority)
@@ -544,13 +511,13 @@ void cw_transmit_worker(uhd::tx_streamer::sptr tx_streamer,
     std::vector<std::complex<short>> buff(VRT_SAMPLES_PER_PACKET);
     // the AD9361 needs as many TX as RX channels, unused channels transmit zeros
     std::vector<std::complex<short>> zero_buff(VRT_SAMPLES_PER_PACKET, std::complex<short>(0, 0));
-    std::vector<std::complex<short>*> buffs(tx_channel_nums.size(), &zero_buff.front());
+    std::vector<std::complex<short> *> buffs(tx_channel_nums.size(), &zero_buff.front());
     buffs[active_tx_index] = &buff.front();
     // pointers into the remainder of a partial send
-    std::vector<std::complex<short>*> send_buffs(buffs);
+    std::vector<std::complex<short> *> send_buffs(buffs);
 
-    const size_t samps_per_buff = VRT_SAMPLES_PER_PACKET; // spb
-    const double scale = cw_amplitude * 32767.0;
+    const size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;  // spb
+    const double scale          = cw_amplitude * 32767.0;
 
     // Phase increment per sample, and the phasor that rotates the tone by that
     // increment. Rotating is much cheaper than a sin/cos per sample, which at higher
@@ -562,14 +529,13 @@ void cw_transmit_worker(uhd::tx_streamer::sptr tx_streamer,
     // If the tone completes a whole number of cycles in a buffer, that buffer can be
     // filled once and sent forever. A zero tone (carrier at the LO) is that same case.
     const double cycles_per_buff = (double)samps_per_buff * cw_tone / sample_rate;
-    const bool tone_periodic = fabs(cycles_per_buff - round(cycles_per_buff)) < 1e-9;
+    const bool tone_periodic     = fabs(cycles_per_buff - round(cycles_per_buff)) < 1e-9;
 
     // fill the buffer with the tone, continuing the phase of the previous buffer
     auto fill_buffer = [&]() {
         std::complex<double> phasor(cos(phase), sin(phase));
         for (size_t i = 0; i < samps_per_buff; i++) {
-            buff[i] = std::complex<short>((short)round(scale * phasor.real()),
-                                          (short)round(scale * phasor.imag()));
+            buff[i] = std::complex<short>((short)round(scale * phasor.real()), (short)round(scale * phasor.imag()));
             phasor *= rotation;
         }
         // the accumulated phase is kept exact, the rotated phasor is not
@@ -597,28 +563,27 @@ void cw_transmit_worker(uhd::tx_streamer::sptr tx_streamer,
         // A send that timed out has to be finished, dropping the remainder would
         // leave a gap in the stream and underflow the device.
         while (num_tx_samps < samps_per_buff and not stop_signal_called) {
-            fprintf(stderr, "Timeout on transmit: %lu of %lu samples sent.\n",
-                    (unsigned long)num_tx_samps, (unsigned long)samps_per_buff);
+            fprintf(stderr, "Timeout on transmit: %lu of %lu samples sent.\n", (unsigned long)num_tx_samps,
+                    (unsigned long)samps_per_buff);
             for (size_t i = 0; i < buffs.size(); i++) {
                 send_buffs[i] = buffs[i] + num_tx_samps;
             }
-            num_tx_samps += tx_streamer->send(send_buffs, samps_per_buff - num_tx_samps,
-                                              metadata, 1.0);
+            num_tx_samps += tx_streamer->send(send_buffs, samps_per_buff - num_tx_samps, metadata, 1.0);
         }
     }
 
     // send a mini EOB packet
-    metadata.end_of_burst = true;
+    metadata.end_of_burst   = true;
     metadata.start_of_burst = false;
     metadata.has_time_spec  = false;
     tx_streamer->send(buffs, 0, metadata);
 }
 
-
-int UHD_SAFE_MAIN(int argc, char* argv[])
+int UHD_SAFE_MAIN(int argc, char *argv[])
 {
     // variables to be set by po
-    std::string file, type, ant_list, subdev, tx_subdev, tx_ant, ref, channel_list, gain_list, freq_list, merge_address_list, merge_port_list;
+    std::string file, type, ant_list, subdev, tx_subdev, tx_ant, ref, channel_list, gain_list, freq_list,
+        merge_address_list, merge_port_list;
     std::string mixer_sideband;
     size_t total_num_samps, spb;
     uint16_t instance, port;
@@ -627,7 +592,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     size_t mixer_rx_channel = 0;
     int hwm, io_threads;
     uint32_t stream_id;
-    double rate, freq, bw, tx_bw, total_time, setup_time, lo_offset, tx_freq, tx_lo_offset, if_freq, pps_offset, gpio_delay, master_clock_rate;
+    double rate, freq, bw, tx_bw, total_time, setup_time, lo_offset, tx_freq, tx_lo_offset, if_freq, pps_offset,
+        gpio_delay, master_clock_rate;
     double cw_amplitude, cw_tone;
     double mixer_freq, mixer_rf = 0;
     uint32_t timestamp_calibration_time = 0;
@@ -766,23 +732,25 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
         if (not vm["tx-freq"].defaulted()) {
             std::cout << "Warning: --tx-freq is ignored in mixer mode, "
-                         "the LO is calculated from --mixer-freq and --freq." << std::endl;
+                         "the LO is calculated from --mixer-freq and --freq."
+                      << std::endl;
         }
 
         // the LO leakage of an offset TX LO would act as a second LO for the mixer
         if (tx_lo_offset != 0.0) {
             std::cout << "Warning: a TX LO offset gives the external mixer a second LO "
-                         "at the leakage frequency." << std::endl;
+                         "at the leakage frequency."
+                      << std::endl;
         }
 
         if (cw_tone != 0.0) {
             std::cout << "Warning: a CW tone offset gives the external mixer a second LO "
-                         "at the TX LO leakage frequency." << std::endl;
+                         "at the TX LO leakage frequency."
+                      << std::endl;
         }
 
         if (deinvert_mixer and not mixer_lsb) {
-            std::cout << "Warning: --mixer-deinvert only applies to an lsb mixer, ignoring."
-                      << std::endl;
+            std::cout << "Warning: --mixer-deinvert only applies to an lsb mixer, ignoring." << std::endl;
         }
     }
 
@@ -826,11 +794,11 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     void *responder;
     int rc;
 
-    zmq_ctx_set (context, ZMQ_IO_THREADS, io_threads);
+    zmq_ctx_set(context, ZMQ_IO_THREADS, io_threads);
 
     // Checked explicitly: assert() is compiled out in release builds (NDEBUG),
     // so a failed bind (e.g. port already in use) would go unnoticed.
-    auto zmq_fail = [](const char* what, const std::string& endpoint) {
+    auto zmq_fail = [](const char *what, const std::string &endpoint) {
         fprintf(stderr, "Error: unable to %s %s: %s\n", what, endpoint.c_str(), zmq_strerror(errno));
         return ~0;
     };
@@ -840,22 +808,22 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (split) {
         for (size_t ch = 0; ch < channel_strings.size(); ch++) {
             responder = zmq_socket(context, ZMQ_PUB);
-            rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+            rc        = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
             assert(rc == 0);
-            std::string connect_string = "tcp://*:" + std::to_string(main_port+ch);
+            std::string connect_string = "tcp://*:" + std::to_string(main_port + ch);
             if (zmq_bind(responder, connect_string.c_str()) != 0)
                 return zmq_fail("bind", connect_string);
             zmq_server[ch] = responder;
         }
     } else {
         responder = zmq_socket(context, ZMQ_PUB);
-        rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+        rc        = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
         assert(rc == 0);
         std::string connect_string = "tcp://*:" + std::to_string(main_port);
         if (zmq_bind(responder, connect_string.c_str()) != 0)
@@ -863,8 +831,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         zmq_server[0] = responder;
     }
 
-    responder = zmq_socket(context, ZMQ_SUB);
-    std::string control_string = "tcp://*:" + std::to_string(main_port+200);
+    responder                  = zmq_socket(context, ZMQ_SUB);
+    std::string control_string = "tcp://*:" + std::to_string(main_port + 200);
     if (zmq_bind(responder, control_string.c_str()) != 0)
         return zmq_fail("bind", control_string);
     zmq_control = responder;
@@ -873,13 +841,13 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     if (enable_tx and not enable_cw) {
         responder = zmq_socket(context, ZMQ_SUB);
         // room for the lead the transmit stream runs ahead
-        rc = zmq_setsockopt (responder, ZMQ_RCVHWM, &hwm, sizeof hwm);
+        rc = zmq_setsockopt(responder, ZMQ_RCVHWM, &hwm, sizeof hwm);
         assert(rc == 0);
         // a blocking receive that still sees the stop signal
         int rcvtimeo = 100;
-        rc = zmq_setsockopt (responder, ZMQ_RCVTIMEO, &rcvtimeo, sizeof rcvtimeo);
+        rc           = zmq_setsockopt(responder, ZMQ_RCVTIMEO, &rcvtimeo, sizeof rcvtimeo);
         assert(rc == 0);
-        std::string tx_string = "tcp://*:" + std::to_string(main_port+400);
+        std::string tx_string = "tcp://*:" + std::to_string(main_port + 400);
         if (zmq_bind(responder, tx_string.c_str()) != 0)
             return zmq_fail("bind", tx_string);
         zmq_transmit = responder;
@@ -887,13 +855,13 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
 
     // Merge
-    std::vector<void*>merge_zmq;
+    std::vector<void *> merge_zmq;
     if (merge) {
-        std::vector<std::string>merge_address_strings;
-        std::vector<std::string>merge_port_strings;
+        std::vector<std::string> merge_address_strings;
+        std::vector<std::string> merge_port_strings;
 
-        std::vector<std::string>merge_addresses;
-        std::vector<uint16_t>merge_ports;
+        std::vector<std::string> merge_addresses;
+        std::vector<uint16_t> merge_ports;
 
         boost::split(merge_address_strings, merge_address_list, boost::is_any_of("\"',"));
         boost::split(merge_port_strings, merge_port_list, boost::is_any_of("\"',"));
@@ -904,11 +872,12 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             merge_ports.push_back(std::stod(merge_port_strings[i]));
         }
 
-        size_t number_of_mergers = merge_addresses.size() > merge_ports.size() ? merge_addresses.size() : merge_ports.size();
+        size_t number_of_mergers =
+            merge_addresses.size() > merge_ports.size() ? merge_addresses.size() : merge_ports.size();
 
         for (size_t i = 0; i < number_of_mergers; i++) {
 
-            uint16_t merge_port = (merge_ports.size() > i) ? merge_ports[i] : merge_ports[0];
+            uint16_t merge_port       = (merge_ports.size() > i) ? merge_ports[i] : merge_ports[0];
             std::string merge_address = (merge_addresses.size() > i) ? merge_addresses[i] : merge_addresses[0];
 
             merge_zmq.push_back(zmq_socket(context, ZMQ_SUB));
@@ -932,8 +901,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
 
     std::cout << std::endl;
-    std::cout << boost::format("Creating the usrp device with: %s...") % args
-              << std::endl;
+    std::cout << boost::format("Creating the usrp device with: %s...") % args << std::endl;
     uhd::usrp::multi_usrp::sptr usrp = uhd::usrp::multi_usrp::make(args);
 
     // Lock mboard clocks
@@ -949,7 +917,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
 
     actual_clock_source = usrp->get_clock_source(0);
-    actual_time_source = usrp->get_time_source(0);
+    actual_time_source  = usrp->get_time_source(0);
     std::cout << "Clock source is " << actual_clock_source << std::endl;
     std::cout << "Time source is " << actual_time_source << std::endl;
 
@@ -990,8 +958,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             // more than one channel has to start at TX channel 0, one of them transmits
             if (active_tx_chan >= channel_nums.size()) {
                 throw std::runtime_error("TX channel " + std::to_string(active_tx_chan) +
-                                         " is not available when receiving on " +
-                                         std::to_string(channel_nums.size()) + " channels.");
+                                         " is not available when receiving on " + std::to_string(channel_nums.size()) +
+                                         " channels.");
             }
             for (size_t ch = 0; ch < channel_nums.size(); ch++) {
                 tx_channel_nums.push_back(ch);
@@ -1004,8 +972,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
 
     // create a receive streamer
-    const std::string& cpu_format = "sc16";
-    const std::string& wire_format = "sc16";
+    const std::string &cpu_format  = "sc16";
+    const std::string &wire_format = "sc16";
     uhd::stream_args_t stream_args(cpu_format, wire_format);
     stream_args.channels             = channel_nums;
     uhd::rx_streamer::sptr rx_stream = usrp->get_rx_stream(stream_args);
@@ -1017,18 +985,12 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
     std::cout << boost::format("Setting RX Rate: %f Msps...") % (rate / 1e6) << std::endl;
     usrp->set_rx_rate(rate);
-    std::cout << boost::format("Actual RX Rate: %.9f sps...")
-                     % (usrp->get_rx_rate())
-              << std::endl
-              << std::endl;
+    std::cout << boost::format("Actual RX Rate: %.9f sps...") % (usrp->get_rx_rate()) << std::endl << std::endl;
 
     if (enable_tx) {
         std::cout << boost::format("Setting TX Rate: %f Msps...") % (rate / 1e6) << std::endl;
         usrp->set_tx_rate(rate);
-        std::cout << boost::format("Actual TX Rate: %.9f sps...")
-                         % (usrp->get_tx_rate())
-                  << std::endl
-                  << std::endl;
+        std::cout << boost::format("Actual TX Rate: %.9f sps...") % (usrp->get_tx_rate()) << std::endl << std::endl;
     }
 
     std::vector<double> frequencies;
@@ -1072,20 +1034,16 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             freq = (frequencies.size() > ch) ? frequencies[ch] : frequencies[0];
             freq = freq - if_freq;
             if (freq < 5e6) {
-                throw std::runtime_error("Frequency should be given in Hz.\n" +
-                                         std::to_string(freq) + "Hz is probably not what you meant!");
+                throw std::runtime_error("Frequency should be given in Hz.\n" + std::to_string(freq) +
+                                         "Hz is probably not what you meant!");
             }
-            std::cout << boost::format("Setting RX Freq: %f MHz...") % (freq / 1e6)
-                      << std::endl;
-            std::cout << boost::format("Setting RX LO Offset: %f MHz...") % (lo_offset / 1e6)
-                      << std::endl;
+            std::cout << boost::format("Setting RX Freq: %f MHz...") % (freq / 1e6) << std::endl;
+            std::cout << boost::format("Setting RX LO Offset: %f MHz...") % (lo_offset / 1e6) << std::endl;
             uhd::tune_request_t tune_request(freq, lo_offset);
             if (vm.count("int-n"))
                 tune_request.args = uhd::device_addr_t("mode_n=integer");
             usrp->set_rx_freq(tune_request, channel);
-            std::cout << boost::format("Actual RX Freq: %f MHz...")
-                             % (usrp->get_rx_freq(channel) / 1e6)
-                      << std::endl
+            std::cout << boost::format("Actual RX Freq: %f MHz...") % (usrp->get_rx_freq(channel) / 1e6) << std::endl
                       << std::endl;
         }
 
@@ -1094,19 +1052,15 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             size_t gain = (gains.size() > ch) ? gains[ch] : gains[0];
             std::cout << boost::format("Setting RX Gain: %f dB...") % gain << std::endl;
             usrp->set_rx_gain(gain, channel);
-            std::cout << boost::format("Actual RX Gain: %f dB...")
-                             % usrp->get_rx_gain(channel)
-                      << std::endl
+            std::cout << boost::format("Actual RX Gain: %f dB...") % usrp->get_rx_gain(channel) << std::endl
                       << std::endl;
         }
 
         // set the IF filter bandwidth
         if (vm.count("bw")) {
-            std::cout << boost::format("Setting RX Bandwidth: %f MHz...") % (bw / 1e6)
-                      << std::endl;
+            std::cout << boost::format("Setting RX Bandwidth: %f MHz...") % (bw / 1e6) << std::endl;
             usrp->set_rx_bandwidth(bw, channel);
-            std::cout << boost::format("Actual RX Bandwidth: %f MHz...")
-                             % (usrp->get_rx_bandwidth(channel) / 1e6)
+            std::cout << boost::format("Actual RX Bandwidth: %f MHz...") % (usrp->get_rx_bandwidth(channel) / 1e6)
                       << std::endl
                       << std::endl;
         }
@@ -1116,10 +1070,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             std::string ant = (antennas.size() > ch) ? antennas[ch] : antennas[0];
             std::cout << boost::format("Setting Antenna: %s") % ant << std::endl;
             usrp->set_rx_antenna(ant, channel);
-            std::cout << boost::format("Actual Antenna: %s")
-                             % usrp->get_rx_antenna(channel)
-                      << std::endl
-                      << std::endl;
+            std::cout << boost::format("Actual Antenna: %s") % usrp->get_rx_antenna(channel) << std::endl << std::endl;
         }
     }
 
@@ -1134,28 +1085,26 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             //   rf = lo - if  (difference product, lo above the RF, inverted spectrum)
             // The first two are mutually exclusive and both give lo = |rf - if|.
             double if_freq_actual = usrp->get_rx_freq(mixer_rx_channel);
-            mixer_sum = (not mixer_lsb) and (if_freq_actual > mixer_freq);
-            tx_freq = mixer_lsb ? mixer_freq + if_freq_actual : fabs(mixer_freq - if_freq_actual);
+            mixer_sum             = (not mixer_lsb) and (if_freq_actual > mixer_freq);
+            tx_freq               = mixer_lsb ? mixer_freq + if_freq_actual : fabs(mixer_freq - if_freq_actual);
 
-            std::cout << boost::format("Mixer on channel %u. RF: %f MHz, IF: %f MHz, %s%s")
-                             % (uint32_t)mixer_rx_channel % (mixer_freq / 1e6)
-                             % (if_freq_actual / 1e6) % (mixer_lsb ? "LSB" : "USB")
-                             % (mixer_sum ? " (sum product)" : "")
+            std::cout << boost::format("Mixer on channel %u. RF: %f MHz, IF: %f MHz, %s%s") %
+                             (uint32_t)mixer_rx_channel % (mixer_freq / 1e6) % (if_freq_actual / 1e6) %
+                             (mixer_lsb ? "LSB" : "USB") % (mixer_sum ? " (sum product)" : "")
                       << std::endl;
 
             uhd::freq_range_t tx_range = usrp->get_tx_freq_range(active_tx_chan);
             if (tx_freq < tx_range.start() or tx_freq > tx_range.stop()) {
-                throw std::runtime_error(
-                    str(boost::format("Calculated mixer LO of %f MHz is outside of the TX range "
-                                      "of %f - %f MHz.")
-                        % (tx_freq / 1e6) % (tx_range.start() / 1e6) % (tx_range.stop() / 1e6)));
+                throw std::runtime_error(str(boost::format("Calculated mixer LO of %f MHz is outside of the TX range "
+                                                           "of %f - %f MHz.") %
+                                             (tx_freq / 1e6) % (tx_range.start() / 1e6) % (tx_range.stop() / 1e6)));
             }
         }
 
         // Freq
         if (tx_freq < 5e6) {
-            throw std::runtime_error("TX frequency should be given in Hz.\n" +
-                                     std::to_string(tx_freq) + "Hz is probably not what you meant!");
+            throw std::runtime_error("TX frequency should be given in Hz.\n" + std::to_string(tx_freq) +
+                                     "Hz is probably not what you meant!");
         }
 
         uhd::tune_request_t tune_request(tx_freq, tx_lo_offset);
@@ -1164,51 +1113,40 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
         for (size_t ch = 0; ch < tx_channel_nums.size(); ch++) {
             size_t tx_channel = tx_channel_nums[ch];
-            bool muted = (tx_channel != active_tx_chan);
+            bool muted        = (tx_channel != active_tx_chan);
 
             if (tx_channel_nums.size() > 1) {
-                std::cout << "Configuring TX Channel " << tx_channel
-                          << (muted ? " (muted)" : "") << std::endl;
+                std::cout << "Configuring TX Channel " << tx_channel << (muted ? " (muted)" : "") << std::endl;
             }
 
             // Freq. Note that on the AD9361 the TX LO is shared between channels.
-            std::cout << boost::format("Setting TX Freq: %f MHz...") % (tx_freq / 1e6)
-                      << std::endl;
-            std::cout << boost::format("Setting TX LO Offset: %f MHz...") % (tx_lo_offset / 1e6)
-                      << std::endl;
+            std::cout << boost::format("Setting TX Freq: %f MHz...") % (tx_freq / 1e6) << std::endl;
+            std::cout << boost::format("Setting TX LO Offset: %f MHz...") % (tx_lo_offset / 1e6) << std::endl;
             usrp->set_tx_freq(tune_request, tx_channel);
-            std::cout << boost::format("Actual TX Freq: %f MHz...")
-                             % (usrp->get_tx_freq(tx_channel) / 1e6)
-                      << std::endl
+            std::cout << boost::format("Actual TX Freq: %f MHz...") % (usrp->get_tx_freq(tx_channel) / 1e6) << std::endl
                       << std::endl;
 
             // Gain. Muted channels transmit zeros at the lowest gain available.
             double gain = muted ? usrp->get_tx_gain_range(tx_channel).start() : (double)tx_gain;
             std::cout << boost::format("Setting TX Gain: %f dB...") % gain << std::endl;
             usrp->set_tx_gain(gain, tx_channel);
-            std::cout << boost::format("Actual TX Gain: %f dB...")
-                             % usrp->get_tx_gain(tx_channel)
-                      << std::endl
+            std::cout << boost::format("Actual TX Gain: %f dB...") % usrp->get_tx_gain(tx_channel) << std::endl
                       << std::endl;
 
             // Antenna
             if (vm.count("tx-ant")) {
                 std::cout << boost::format("Setting TX Antenna: %s") % tx_ant << std::endl;
                 usrp->set_tx_antenna(tx_ant, tx_channel);
-                std::cout << boost::format("Actual TX Antenna: %s")
-                                 % usrp->get_tx_antenna(tx_channel)
-                          << std::endl
+                std::cout << boost::format("Actual TX Antenna: %s") % usrp->get_tx_antenna(tx_channel) << std::endl
                           << std::endl;
             }
 
             // Bandwidth. Note that the AD9361 shares the analog filter between TX channels.
             if (vm.count("tx-bw")) {
-                std::cout << boost::format("Setting TX Bandwidth: %f MHz...") % (tx_bw / 1e6)
-                          << std::endl;
+                std::cout << boost::format("Setting TX Bandwidth: %f MHz...") % (tx_bw / 1e6) << std::endl;
                 usrp->set_tx_bandwidth(tx_bw, tx_channel);
             }
-            std::cout << boost::format("Actual TX Bandwidth: %f MHz...")
-                             % (usrp->get_tx_bandwidth(tx_channel) / 1e6)
+            std::cout << boost::format("Actual TX Bandwidth: %f MHz...") % (usrp->get_tx_bandwidth(tx_channel) / 1e6)
                       << std::endl
                       << std::endl;
         }
@@ -1216,16 +1154,14 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         if (enable_mixer) {
             // the RF frequency that the coerced LO and RX frequency actually result in
             double if_freq_actual = usrp->get_rx_freq(mixer_rx_channel);
-            double lo_actual = usrp->get_tx_freq(active_tx_chan);
+            double lo_actual      = usrp->get_tx_freq(active_tx_chan);
             if (mixer_lsb)
                 mixer_rf = lo_actual - if_freq_actual;
             else if (mixer_sum)
                 mixer_rf = if_freq_actual - lo_actual;
             else
                 mixer_rf = lo_actual + if_freq_actual;
-            std::cout << boost::format("Actual Mixer RF: %f MHz...") % (mixer_rf / 1e6)
-                      << std::endl
-                      << std::endl;
+            std::cout << boost::format("Actual Mixer RF: %f MHz...") % (mixer_rf / 1e6) << std::endl << std::endl;
         }
     }
 
@@ -1235,35 +1171,24 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
     // check Ref and LO Lock detect
     if (not vm.count("skip-lo")) {
-        check_locked_sensor(usrp->get_rx_sensor_names(channel),
-            "lo_locked",
-            [usrp, channel](const std::string& sensor_name) {
-                return usrp->get_rx_sensor(sensor_name, channel);
-            },
+        check_locked_sensor(
+            usrp->get_rx_sensor_names(channel), "lo_locked",
+            [usrp, channel](const std::string &sensor_name) { return usrp->get_rx_sensor(sensor_name, channel); },
             setup_time);
         if (actual_clock_source == "mimo") {
-            check_locked_sensor(usrp->get_mboard_sensor_names(0),
-                "mimo_locked",
-                [usrp](const std::string& sensor_name) {
-                    return usrp->get_mboard_sensor(sensor_name);
-                },
-                setup_time);
+            check_locked_sensor(
+                usrp->get_mboard_sensor_names(0), "mimo_locked",
+                [usrp](const std::string &sensor_name) { return usrp->get_mboard_sensor(sensor_name); }, setup_time);
         }
         if (actual_clock_source == "external") {
-            check_locked_sensor(usrp->get_mboard_sensor_names(0),
-                "ref_locked",
-                [usrp](const std::string& sensor_name) {
-                    return usrp->get_mboard_sensor(sensor_name);
-                },
-                setup_time);
+            check_locked_sensor(
+                usrp->get_mboard_sensor_names(0), "ref_locked",
+                [usrp](const std::string &sensor_name) { return usrp->get_mboard_sensor(sensor_name); }, setup_time);
         }
         if (actual_clock_source == "gpsdo") {
-            check_locked_sensor(usrp->get_mboard_sensor_names(0),
-                "ref_locked",
-                [usrp](const std::string& sensor_name) {
-                    return usrp->get_mboard_sensor(sensor_name);
-                },
-                setup_time);
+            check_locked_sensor(
+                usrp->get_mboard_sensor_names(0), "ref_locked",
+                [usrp](const std::string &sensor_name) { return usrp->get_mboard_sensor(sensor_name); }, setup_time);
         }
     }
 
@@ -1273,7 +1198,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     struct vrt_time_ps time_now = vrt_time_now();
 
     // seed random generator with the current time
-    srand((unsigned)(time_now.frac_ps/1000000 + time_now.seconds));
+    srand((unsigned)(time_now.frac_ps / 1000000 + time_now.seconds));
 
     // Non-PPS
     usrp->set_time_now(uhd::time_spec_t((int64_t)time_now.seconds, (double)time_now.frac_ps / 1e12));
@@ -1283,12 +1208,13 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         uint32_t usrp_seconds;
         do {
             time_now = vrt_time_now();
-            int64_t integer_time = (int64_t)((double)time_now.seconds + (double)time_now.frac_ps/1e12 + 2.0 - pps_offset);
+            int64_t integer_time =
+                (int64_t)((double)time_now.seconds + (double)time_now.frac_ps / 1e12 + 2.0 - pps_offset);
             uhd::time_spec_t set_pps_time = uhd::time_spec_t(integer_time, (double)pps_offset);
             std::cout << boost::format("Wait for PPS sync...") << std::endl;
             usrp->set_time_unknown_pps(set_pps_time);
             boost::this_thread::sleep_for(boost::chrono::milliseconds(2100));
-            time_now = vrt_time_now();
+            time_now     = vrt_time_now();
             usrp_seconds = usrp->get_time_now().get_full_secs();
         } while (usrp_seconds != time_now.seconds);
 
@@ -1296,7 +1222,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         std::cout << boost::format("Done...") << std::endl;
     }
 
-    if (actual_clock_source=="gpsdo") {
+    if (actual_clock_source == "gpsdo") {
         // Check PPS and compare UHD device time to GPS time
         uhd::sensor_value_t gps_time   = usrp->get_mboard_sensor("gps_time");
         uhd::time_spec_t last_pps_time = usrp->get_time_last_pps();
@@ -1324,28 +1250,29 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         timestamp_calibration_time = pps_seconds;
 
         if (pps_seconds == gps_seconds) {
-                std::cout << "GPS and UHD Device time are aligned.\n";
-            } else {
-                std::cout << "Could not align UHD Device time to GPS time. Giving up.\n";
-            }
-            std::cout << boost::format("last_pps: %ld vs gps: %ld.") % pps_seconds % gps_seconds
-                  << std::endl;
+            std::cout << "GPS and UHD Device time are aligned.\n";
+        } else {
+            std::cout << "Could not align UHD Device time to GPS time. Giving up.\n";
+        }
+        std::cout << boost::format("last_pps: %ld vs gps: %ld.") % pps_seconds % gps_seconds << std::endl;
 
-        std::cout << boost::format("GPS Epoch time at last PPS: %.6f seconds\n")
-                         % usrp->get_mboard_sensor("gps_time").to_real();
-        std::cout << boost::format("UHD Device time last PPS:   %.6f seconds\n")
-                         % (usrp->get_time_last_pps().get_real_secs());
-        std::cout << boost::format("UHD Device time right now:  %.6f seconds\n")
-                         % (usrp->get_time_now().get_real_secs());
+        std::cout << boost::format("GPS Epoch time at last PPS: %.6f seconds\n") %
+                         usrp->get_mboard_sensor("gps_time").to_real();
+        std::cout << boost::format("UHD Device time last PPS:   %.6f seconds\n") %
+                         (usrp->get_time_last_pps().get_real_secs());
+        std::cout << boost::format("UHD Device time right now:  %.6f seconds\n") %
+                         (usrp->get_time_now().get_real_secs());
         time_now = vrt_time_now();
-        std::cout << boost::format("PC Clock time:              %.9f seconds\n") % ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);  //time(NULL);
+        std::cout << boost::format("PC Clock time:              %.9f seconds\n") %
+                         ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);  //time(NULL);
     } else {
-        std::cout << boost::format("UHD Device time last PPS:   %.6f seconds\n")
-                         % (usrp->get_time_last_pps().get_real_secs());
-        std::cout << boost::format("UHD Device time right now:  %.6f seconds\n")
-                         % (usrp->get_time_now().get_real_secs());
+        std::cout << boost::format("UHD Device time last PPS:   %.6f seconds\n") %
+                         (usrp->get_time_last_pps().get_real_secs());
+        std::cout << boost::format("UHD Device time right now:  %.6f seconds\n") %
+                         (usrp->get_time_now().get_real_secs());
         time_now = vrt_time_now();
-        std::cout << boost::format("PC Clock time:              %.9f seconds\n") % ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);
+        std::cout << boost::format("PC Clock time:              %.9f seconds\n") %
+                         ((double)time_now.seconds + (double)time_now.frac_ps / 1e12);
     }
 
     // TX
@@ -1355,22 +1282,19 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     if (enable_tx) {
         uhd::stream_args_t tx_stream_args("sc16", "sc16");
         tx_stream_args.channels = tx_channel_nums;
-        tx_stream = usrp->get_tx_stream(tx_stream_args);
+        tx_stream               = usrp->get_tx_stream(tx_stream_args);
 
         // start thread
         if (enable_cw) {
-            std::cout << boost::format("Transmitting CW, amplitude %.3f, tone offset %f Hz...")
-                             % cw_amplitude % cw_tone
+            std::cout << boost::format("Transmitting CW, amplitude %.3f, tone offset %f Hz...") % cw_amplitude % cw_tone
                       << std::endl;
             transmit_thread = std::thread([&]() {
-                cw_transmit_worker(tx_stream, cw_amplitude, cw_tone, rate, tx_channel_nums,
-                                   active_tx_index, priority);
+                cw_transmit_worker(tx_stream, cw_amplitude, cw_tone, rate, tx_channel_nums, active_tx_index, priority);
             });
         } else {
             transmit_thread = std::thread([&]() {
-                transmit_worker(usrp, tx_stream, zmq_transmit, tx_freq, tx_lo_offset, tx_gain,
-                                enable_gpio, gpio_delay, tx_channel_nums, active_tx_chan,
-                                active_tx_index, priority);
+                transmit_worker(usrp, tx_stream, zmq_transmit, tx_freq, tx_lo_offset, tx_gain, enable_gpio, gpio_delay,
+                                tx_channel_nums, active_tx_chan, active_tx_index, priority);
             });
         }
     }
@@ -1386,18 +1310,18 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     }
 
     unsigned long long num_requested_samples = total_num_samps;
-    bool int_second             = (bool)vm.count("int-second");
+    bool int_second                          = (bool)vm.count("int-second");
 
     // fixed buffer size
-    size_t samps_per_buff = VRT_SAMPLES_PER_PACKET; // spb
+    size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;  // spb
 
     uint32_t buffer[VRT_DATA_PACKET_SIZE];
 
     uhd::rx_metadata_t md;
-    std::vector<std::vector<std::complex<short>>> buffs(
-        channel_nums.size(), std::vector<std::complex<short>>(samps_per_buff));
+    std::vector<std::vector<std::complex<short>>> buffs(channel_nums.size(),
+                                                        std::vector<std::complex<short>>(samps_per_buff));
     // create a vector of pointers to point to each of the channel buffers
-    std::vector<std::complex<short>*> buff_ptrs;
+    std::vector<std::complex<short> *> buff_ptrs;
     for (size_t i = 0; i < buffs.size(); i++) {
         buff_ptrs.push_back(&buffs[i].front());
     }
@@ -1405,13 +1329,13 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
     // De-inversion of the mixer channel, if requested. Both are loop invariant, so
     // without a mixer this costs a single not-taken branch per received buffer.
-    const bool deinvert = enable_mixer and mixer_lsb and deinvert_mixer;
-    std::complex<short>* const deinvert_buff = deinvert ? buff_ptrs[active_tx_index] : nullptr;
+    const bool deinvert                      = enable_mixer and mixer_lsb and deinvert_mixer;
+    std::complex<short> *const deinvert_buff = deinvert ? buff_ptrs[active_tx_index] : nullptr;
 
     bool overflow_message = true;
-    bool first_frame = true;
+    bool first_frame      = true;
 
-    bool ref_locked = true;
+    bool ref_locked       = true;
     bool ref_locked_state = true;
 
     // PPS (--pps): rate of the device clock against the PPS, from the device time latched at
@@ -1419,7 +1343,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     vrt_pps_rate pps_rate;
     uhd::time_spec_t pps_edge_time(0.0);
     bool pps_have_edge = false;
-    int64_t pps_second = 0; // seconds counted by the PPS edges
+    int64_t pps_second = 0;  // seconds counted by the PPS edges
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
@@ -1436,8 +1360,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     if (int_second || channel_nums.size() > 1) {
         stream_cmd.time_spec  = usrp->get_time_now().get_full_secs() + 1;
         stream_cmd.stream_now = false;
-    }
-    else {
+    } else {
         stream_cmd.time_spec  = uhd::time_spec_t();
         stream_cmd.stream_now = true;
     }
@@ -1445,7 +1368,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
     // Track time and samps between updating the BW summary
     auto last_update                     = start_time;
-    auto last_context                    = start_time - std::chrono::milliseconds(2*VRT_CONTEXT_INTERVAL);
+    auto last_context                    = start_time - std::chrono::milliseconds(2 * VRT_CONTEXT_INTERVAL);
     unsigned long long last_update_samps = 0;
 
     // if (int_second) {
@@ -1464,15 +1387,14 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
     // flush merge queue
     if (merge)
         for (size_t m = 0; m < merge_zmq.size(); m++)
-            while ( zmq_recv(merge_zmq[m], buffer, 100000, ZMQ_NOBLOCK) > 0 ) { }
+            while (zmq_recv(merge_zmq[m], buffer, 100000, ZMQ_NOBLOCK) > 0) {
+            }
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
-           // and (time_requested == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
+        // and (time_requested == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
         const auto now = std::chrono::steady_clock::now();
 
-        size_t num_rx_samps =
-            rx_stream->recv(buff_ptrs, samps_per_buff, md, 3.0, false);
+        size_t num_rx_samps = rx_stream->recv(buff_ptrs, samps_per_buff, md, 3.0, false);
 
         if (md.error_code == uhd::rx_metadata_t::ERROR_CODE_TIMEOUT) {
             std::cout << boost::format("Timeout while streaming") << std::endl;
@@ -1481,10 +1403,9 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
         if (md.error_code == uhd::rx_metadata_t::ERROR_CODE_OVERFLOW) {
             if (overflow_message) {
                 // overflow_message = false;
-                std::cerr
-                    << boost::format(
-                           "Got an overflow indication. Host does not consume data fast enough (%fMB/s).\n")
-                           % (usrp->get_rx_rate() * sizeof(std::complex<short>) / 1e6);
+                std::cerr << boost::format(
+                                 "Got an overflow indication. Host does not consume data fast enough (%fMB/s).\n") %
+                                 (usrp->get_rx_rate() * sizeof(std::complex<short>) / 1e6);
                 if (!continue_on_bad_packet)
                     break;
             }
@@ -1503,20 +1424,18 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             // Mirror the spectrum of the mixer channel by conjugating the samples.
             // Q is clamped, so that the most negative value does not overflow.
             for (size_t i = 0; i < num_rx_samps; i++) {
-                deinvert_buff[i] = std::complex<short>(
-                    deinvert_buff[i].real(), -std::max(deinvert_buff[i].imag(), (short)-32767));
+                deinvert_buff[i] =
+                    std::complex<short>(deinvert_buff[i].real(), -std::max(deinvert_buff[i].imag(), (short)-32767));
             }
         }
 
         if (first_frame) {
-            std::cout << boost::format(
-                             "First frame: %u samples, %u full secs, %.09f frac secs")
-                             % num_rx_samps % md.time_spec.get_full_secs()
-                             % md.time_spec.get_frac_secs()
+            std::cout << boost::format("First frame: %u samples, %u full secs, %.09f frac secs") % num_rx_samps %
+                             md.time_spec.get_full_secs() % md.time_spec.get_frac_secs()
                       << std::endl;
-            first_frame = false;
+            first_frame           = false;
             stream_cmd.stream_now = false;
-            last_update = now;
+            last_update           = now;
         }
 
         const auto time_since_last_context = now - last_context;
@@ -1529,11 +1448,10 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             struct vrt_packet pc;
             vrt_init_packet(&pc);
 
-
             /* VRT Configure. Note that context packets cannot have a trailer word. */
             vrt_init_context_packet(&pc);
 
-            pc.fields.integer_seconds_timestamp = md.time_spec.get_full_secs();
+            pc.fields.integer_seconds_timestamp    = md.time_spec.get_full_secs();
             pc.fields.fractional_seconds_timestamp = (uint64_t)1e12 * md.time_spec.get_frac_secs();
 
             // PPS: the device time latched at the last edge
@@ -1562,7 +1480,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                     pps_have_edge = true;
                 }
             }
-            double clock_error = 0;
+            double clock_error           = 0;
             const bool clock_error_valid = pps_present and pps_rate.full() and pps_rate.rate(&clock_error);
 
             for (size_t ch = 0; ch < channel_nums.size(); ch++) {
@@ -1571,21 +1489,21 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                 if (actual_clock_source == "external") {
                     ref_locked = usrp->get_mboard_sensor("ref_locked").to_bool();
                     if (ref_locked_state != ref_locked) {
-                        context_changed = true;
+                        context_changed  = true;
                         ref_locked_state = ref_locked;
                         printf("External reference lock state changed: %s\n", (ref_locked ? "locked" : "unlocked"));
                     }
                 }
 
                 if (enable_temp) {
-                    uhd::sensor_value_t temp = usrp->get_rx_sensor("temp", channel);
+                    uhd::sensor_value_t temp      = usrp->get_rx_sensor("temp", channel);
                     pc.if_context.has.temperature = true;
-                    pc.if_context.temperature = temp.to_real();
+                    pc.if_context.temperature     = temp.to_real();
                 }
 
                 if (timestamp_calibration_time != 0) {
                     pc.if_context.has.timestamp_calibration_time = true;
-                    pc.if_context.timestamp_calibration_time = timestamp_calibration_time;
+                    pc.if_context.timestamp_calibration_time     = timestamp_calibration_time;
                 }
 
                 if (context_changed)
@@ -1596,20 +1514,21 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                 if (split)
                     pc.fields.stream_id = 1;
                 else
-                    pc.fields.stream_id = 1<<ch;
-                pc.if_context.bandwidth                         = usrp->get_rx_bandwidth(channel); // 0.8*usrp->get_rx_rate(); // bandwith is set to 80% of sample rate
-                pc.if_context.sample_rate                       = usrp->get_rx_rate(channel);
+                    pc.fields.stream_id = 1 << ch;
+                pc.if_context.bandwidth = usrp->get_rx_bandwidth(
+                    channel);  // 0.8*usrp->get_rx_rate(); // bandwith is set to 80% of sample rate
+                pc.if_context.sample_rate = usrp->get_rx_rate(channel);
                 // frequency that is derived from the device clock
                 double device_freq;
                 if (enable_mixer and channel == mixer_rx_channel) {
                     // the USRP is the IF of the external mixer, report the RF frequency
-                    pc.if_context.rf_reference_frequency        = mixer_rf;
-                    pc.if_context.if_reference_frequency        = usrp->get_rx_freq(channel);
-                    device_freq                                 = mixer_rf; // the mixer LO is the TX
+                    pc.if_context.rf_reference_frequency = mixer_rf;
+                    pc.if_context.if_reference_frequency = usrp->get_rx_freq(channel);
+                    device_freq                          = mixer_rf;  // the mixer LO is the TX
                 } else {
-                    device_freq                                 = usrp->get_rx_freq(channel);
-                    pc.if_context.rf_reference_frequency        = device_freq+if_freq;
-                    pc.if_context.if_reference_frequency        = if_freq; // 0 for Zero-IF
+                    device_freq                          = usrp->get_rx_freq(channel);
+                    pc.if_context.rf_reference_frequency = device_freq + if_freq;
+                    pc.if_context.if_reference_frequency = if_freq;  // 0 for Zero-IF
                 }
                 // LO error measured against the PPS (true RF frequency = RF reference frequency
                 // + offset). Only sent while there is a measurement over a full window of edges.
@@ -1621,19 +1540,21 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                 pc.if_context.gain.stage2                       = 0;
 
                 pc.if_context.state_and_event_indicators.has.reference_lock = true;
-                pc.if_context.state_and_event_indicators.reference_lock = (((actual_clock_source == "external") or (actual_clock_source=="gpsdo")) and ref_locked);
+                pc.if_context.state_and_event_indicators.reference_lock =
+                    (((actual_clock_source == "external") or (actual_clock_source == "gpsdo")) and ref_locked);
 
                 pc.if_context.state_and_event_indicators.has.calibrated_time = true;
-                pc.if_context.state_and_event_indicators.calibrated_time = ((actual_time_source=="external") or (actual_clock_source=="gpsdo"));
+                pc.if_context.state_and_event_indicators.calibrated_time =
+                    ((actual_time_source == "external") or (actual_clock_source == "gpsdo"));
 
                 if (enable_mixer and channel == mixer_rx_channel) {
                     // high-side LO injection mirrors the spectrum, unless it is undone on RX
                     pc.if_context.state_and_event_indicators.has.spectral_inversion = true;
-                    pc.if_context.state_and_event_indicators.spectral_inversion = mixer_lsb and not deinvert;
+                    pc.if_context.state_and_event_indicators.spectral_inversion     = mixer_lsb and not deinvert;
                 }
 
                 // timestamp_adjustment
-                if (actual_time_source=="external") {
+                if (actual_time_source == "external") {
                     double pps_frac_time = last_pps.get_frac_secs();
 
                     if (pps_present) {
@@ -1643,7 +1564,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                         // pps_frac_time is how far the stream time is ahead of the PPS. VITA 49.0
                         // (Rule 7.1.5.13-1) adds the adjustment to the timestamps, so it is the negative.
                         pc.if_context.has.timestamp_adjustment = true;
-                        pc.if_context.timestamp_adjustment = -(int64_t)(pps_frac_time*1e12);
+                        pc.if_context.timestamp_adjustment     = -(int64_t)(pps_frac_time * 1e12);
                     } else {
                         pc.if_context.has.timestamp_adjustment = false;
                     }
@@ -1652,36 +1573,35 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                 }
 
                 pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id, split ? ch : 0);
-                int32_t rv = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
+                int32_t rv             = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
                 if (rv < 0) {
                     fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                 }
 
                 // ZMQ
                 if (split)
-                    zmq_send (zmq_server[ch], buffer, rv*4, 0);
+                    zmq_send(zmq_server[ch], buffer, rv * 4, 0);
                 else
-                    zmq_send (zmq_server[0], buffer, rv*4, 0);
-
+                    zmq_send(zmq_server[0], buffer, rv * 4, 0);
             }
             context_changed = false;
         }
 
         num_total_samps += num_rx_samps;
 
-        p.fields.integer_seconds_timestamp = md.time_spec.get_full_secs();
+        p.fields.integer_seconds_timestamp    = md.time_spec.get_full_secs();
         p.fields.fractional_seconds_timestamp = (uint64_t)1e12 * md.time_spec.get_frac_secs();
-        p.header.packet_count = (uint8_t)frame_count%16;
+        p.header.packet_count                 = (uint8_t)frame_count % 16;
 
         for (size_t i = 0; i < buffs.size(); i++) {
             size_t channel = channel_nums[i];
-            p.body = (char*)buff_ptrs[i];
+            p.body         = (char *)buff_ptrs[i];
             if (split)
                 p.fields.stream_id = 1;
-                else
-                p.fields.stream_id = 1<<i;
+            else
+                p.fields.stream_id = 1 << i;
             zmq_msg_t msg;
-            int rc = zmq_msg_init_size (&msg, VRT_DATA_PACKET_SIZE*4);
+            int rc     = zmq_msg_init_size(&msg, VRT_DATA_PACKET_SIZE * 4);
             int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), VRT_DATA_PACKET_SIZE, true);
 
             // VRT
@@ -1690,27 +1610,26 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             else
                 zmq_msg_send(&msg, zmq_server[0], 0);
             zmq_msg_close(&msg);
-
         }
 
         // Merge
         if (merge) {
             int mergelen;
             for (size_t m = 0; m < merge_zmq.size(); m++) {
-                while ( (mergelen = zmq_recv(merge_zmq[m], buffer, 100000, ZMQ_NOBLOCK)) > 0  ) {
+                while ((mergelen = zmq_recv(merge_zmq[m], buffer, 100000, ZMQ_NOBLOCK)) > 0) {
 
                     if (split) {
                         for (size_t ch = 0; ch < channel_nums.size(); ch++) {
                             zmq_msg_t msg;
-                            zmq_msg_init_size (&msg, mergelen);
-                            memcpy (zmq_msg_data(&msg), buffer, mergelen);
+                            zmq_msg_init_size(&msg, mergelen);
+                            memcpy(zmq_msg_data(&msg), buffer, mergelen);
                             zmq_msg_send(&msg, zmq_server[ch], 0);
                             zmq_msg_close(&msg);
                         }
                     } else {
                         zmq_msg_t msg;
-                        zmq_msg_init_size (&msg, mergelen);
-                        memcpy (zmq_msg_data(&msg), buffer, mergelen);
+                        zmq_msg_init_size(&msg, mergelen);
+                        memcpy(zmq_msg_data(&msg), buffer, mergelen);
                         zmq_msg_send(&msg, zmq_server[0], 0);
                         zmq_msg_close(&msg);
                     }
@@ -1729,8 +1648,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             struct vrt_fields f;
 
             int32_t offset = 0;
-            int32_t size = ZMQ_BUFFER_SIZE;
-            int32_t rv = vrt_read_header(buffer + offset, size - offset, &h, true);
+            int32_t size   = ZMQ_BUFFER_SIZE;
+            int32_t rv     = vrt_read_header(buffer + offset, size - offset, &h, true);
 
             /* Parse header */
             if (rv < 0) {
@@ -1759,7 +1678,7 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
                 // Channel: stream ID bit = position in --usrp-channel, as in the data stream
                 size_t ch = 0;
-                while (ch < channel_nums.size() and not (f.stream_id & (1u << ch)))
+                while (ch < channel_nums.size() and not(f.stream_id & (1u << ch)))
                     ch++;
 
                 if (ch == channel_nums.size()) {
@@ -1783,31 +1702,29 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                     } else if (c.has.rf_reference_frequency || c.has.if_band_offset) {
                         if (c.has.rf_reference_frequency)
                             freq = (double)round(c.rf_reference_frequency);
-                        std::cout << boost::format("    Setting RX Freq: %f MHz...") % (freq / 1e6)
-                                  << std::endl;
+                        std::cout << boost::format("    Setting RX Freq: %f MHz...") % (freq / 1e6) << std::endl;
                         std::cout << boost::format("    Setting RX LO Offset: %f MHz...") % (lo_offset / 1e6)
                                   << std::endl;
                         uhd::tune_request_t tune_request(freq, lo_offset);
                         if (vm.count("int-n"))
                             tune_request.args = uhd::device_addr_t("mode_n=integer");
                         usrp->set_rx_freq(tune_request, control_channel);
-                        std::cout << boost::format("    Actual RX Freq: %f MHz...")
-                                         % (usrp->get_rx_freq(control_channel) / 1e6)
+                        std::cout << boost::format("    Actual RX Freq: %f MHz...") %
+                                         (usrp->get_rx_freq(control_channel) / 1e6)
                                   << std::endl;
                     }
                     if (c.has.gain) {
                         double gain = c.gain.stage1;
                         std::cout << boost::format("    Setting RX Gain: %f dB...") % gain << std::endl;
                         usrp->set_rx_gain(gain, control_channel);
-                        std::cout << boost::format("    Actual RX Gain: %f dB...")
-                                         % usrp->get_rx_gain(control_channel)
+                        std::cout << boost::format("    Actual RX Gain: %f dB...") % usrp->get_rx_gain(control_channel)
                                   << std::endl;
                     }
 
-                    last_context = start_time - std::chrono::milliseconds(2*VRT_CONTEXT_INTERVAL); // Trigger context update (next)
+                    last_context = start_time - std::chrono::milliseconds(
+                                                    2 * VRT_CONTEXT_INTERVAL);  // Trigger context update (next)
 
                     context_changed = true;
-
                 }
             }
         }
@@ -1817,9 +1734,8 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
 
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
 
                 last_update_samps = 0;
                 last_update       = now;
@@ -1829,32 +1745,34 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
                 for (size_t j = 0; j < buffs.size(); j++) {
                     size_t channel = channel_nums[j];
 
-                    double max_iq = 0;
-                    double avg_i = 0;
-                    double avg_q = 0;
+                    double max_iq    = 0;
+                    double avg_i     = 0;
+                    double avg_q     = 0;
                     uint32_t clip_iq = 0;
 
                     double datatype_max = 32767.;
 
-                    for (int i=0; i < num_rx_samps; i++ ) {
+                    for (int i = 0; i < num_rx_samps; i++) {
                         std::complex<int16_t> sample = buff_ptrs[j][i];
-                        max_iq = fmax(max_iq, fmax(fabs(sample.real()), fabs(sample.imag())));
-                        if (fabs(sample.real()) > datatype_max*0.99 || fabs(sample.imag()) > datatype_max*0.99)
+                        max_iq                       = fmax(max_iq, fmax(fabs(sample.real()), fabs(sample.imag())));
+                        if (fabs(sample.real()) > datatype_max * 0.99 || fabs(sample.imag()) > datatype_max * 0.99)
                             clip_iq++;
-                        avg_i += sample.real()/32767.0;
-                        avg_q += sample.imag()/32767.0;
+                        avg_i += sample.real() / 32767.0;
+                        avg_q += sample.imag() / 32767.0;
                     }
 
                     std::cout << "CH" << boost::format("%u") % channel << ": ";
-                    std::cout << boost::format("%3.0f") % (20*log10(max_iq/datatype_max)) << " dBFS (";
-                    std::cout << boost::format("%2.0f") % ceil(log2(max_iq)+1) << "/";
-                    std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                    std::cout << "" << boost::format("%2.0f") % (100.0*clip_iq/num_rx_samps) << "% clip. ";
+                    std::cout << boost::format("%3.0f") % (20 * log10(max_iq / datatype_max)) << " dBFS (";
+                    std::cout << boost::format("%2.0f") % ceil(log2(max_iq) + 1) << "/";
+                    std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                    std::cout << "" << boost::format("%2.0f") % (100.0 * clip_iq / num_rx_samps) << "% clip. ";
                     if (vm.count("no-dc-offset"))
-                        std::cout << "" << boost::format("%3.1f/%3.1f") % (100.0*avg_i/num_rx_samps) % (100.0*avg_q/num_rx_samps) << "% DC. ";
+                        std::cout << ""
+                                  << boost::format("%3.1f/%3.1f") % (100.0 * avg_i / num_rx_samps) %
+                                         (100.0 * avg_q / num_rx_samps)
+                                  << "% DC. ";
                 }
                 std::cout << std::endl;
-
             }
         }
     }
@@ -1876,11 +1794,9 @@ int UHD_SAFE_MAIN(int argc, char* argv[])
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps" << std::endl;

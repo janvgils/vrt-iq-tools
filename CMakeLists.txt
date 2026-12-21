@@ -50,11 +50,8 @@ if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     RESULT_VARIABLE GIT_SUBMOD_RESULT)
   if(NOT GIT_SUBMOD_RESULT EQUAL "0")
-    message(
-      FATAL_ERROR
-        "Failed to fetch libvrt submodule. "
-        "Git returned error code ${GIT_SUBMOD_RESULT}"
-    )
+    message(FATAL_ERROR "Failed to fetch libvrt submodule. "
+                        "Git returned error code ${GIT_SUBMOD_RESULT}")
   endif()
 
   execute_process(
@@ -87,11 +84,8 @@ if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
   add_compile_definitions(GIT_BRANCH="${GIT_BRANCH}" GIT_COMMIT="${GIT_COMMIT}"
                           GIT_DATE="${GIT_DATE}")
 else()
-  message(
-    FATAL_ERROR
-      "Git is required to fetch libvrt submodule. "
-      "Please make sure Git is installed."
-  )
+  message(FATAL_ERROR "Git is required to fetch libvrt submodule. "
+                      "Please make sure Git is installed.")
 endif()
 add_subdirectory(libvrt)
 
@@ -148,24 +142,22 @@ if(AIRSPYHF_LIBRARY)
   target_include_directories(airspyhf_to_vrt PRIVATE ${AIRSPYHF_INCLUDE_DIR})
   target_link_libraries(airspyhf_to_vrt PRIVATE ${AIRSPYHF_LIBRARY})
 else()
-  message(
-    WARNING "Airspy HF+ library not found, not building airspyhf_to_vrt")
+  message(WARNING "Airspy HF+ library not found, not building airspyhf_to_vrt")
 endif()
 
 find_library(HYDRASDR_LIBRARY hydrasdr)
 if(HYDRASDR_LIBRARY)
-	find_path(HYDRASDR_INCLUDE_DIR NAMES libhydrasdr/hydrasdr.h REQUIRED)
+  find_path(HYDRASDR_INCLUDE_DIR NAMES libhydrasdr/hydrasdr.h REQUIRED)
   add_executable(hydrasdr_to_vrt src/hydrasdr_to_vrt.cpp)
   target_include_directories(hydrasdr_to_vrt PRIVATE ${HYDRASDR_INCLUDE_DIR})
   target_link_libraries(hydrasdr_to_vrt PRIVATE ${HYDRASDR_LIBRARY})
 else()
-  message(
-	  WARNING "HydraSDR library not found, not building hydrasdr_to_vrt")
+  message(WARNING "HydraSDR library not found, not building hydrasdr_to_vrt")
 endif()
 
 find_library(BLADERF_LIBRARY bladeRF)
 if(BLADERF_LIBRARY)
-	find_path(BLADERF_INCLUDE_DIR NAMES libbladeRF.h REQUIRED)
+  find_path(BLADERF_INCLUDE_DIR NAMES libbladeRF.h REQUIRED)
   add_executable(bladerf_to_vrt src/bladerf_to_vrt.cpp)
   target_include_directories(bladerf_to_vrt PRIVATE ${BLADERF_INCLUDE_DIR})
   target_link_libraries(bladerf_to_vrt PRIVATE ${BLADERF_LIBRARY})
@@ -325,12 +317,19 @@ find_package(SoapySDR CONFIG)
 if(NOT SoapySDR_FOUND)
   message(WARNING "SoapySDR development files not found - skipping support")
 else()
-  soapy_sdr_module_util(TARGET VrtDevice SOURCES src/vrt_soapy.cpp LIBRARIES ${ZMQ_LIBRARY} ${Boost_LIBRARIES} vrt)
+  soapy_sdr_module_util(
+    TARGET
+    VrtDevice
+    SOURCES
+    src/vrt_soapy.cpp
+    LIBRARIES
+    ${ZMQ_LIBRARY}
+    ${Boost_LIBRARIES}
+    vrt)
 
-  target_include_directories(VrtDevice PRIVATE
-                             ${ZMQ_INCLUDE_DIR}
-                             ${Boost_INCLUDE_DIRS}
-                             ${CMAKE_CURRENT_SOURCE_DIR}/libvrt/include)
+  target_include_directories(
+    VrtDevice PRIVATE ${ZMQ_INCLUDE_DIR} ${Boost_INCLUDE_DIRS}
+                      ${CMAKE_CURRENT_SOURCE_DIR}/libvrt/include)
 endif()
 
 install(TARGETS ${all_targets})

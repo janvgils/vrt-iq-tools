@@ -1,5 +1,5 @@
 //
-// Copyright 2025 by Thomas Telkamp 
+// Copyright 2025 by Thomas Telkamp
 //
 // SPDX-License-Identifier: MIT
 //
@@ -53,7 +53,7 @@ unsigned long long num_total_samps = 0;
 namespace po = boost::program_options;
 
 // Create a circular buffer with a capacity for xxx.
-boost::circular_buffer<int16_t> cb(65536*2*4*2);
+boost::circular_buffer<int16_t> cb(65536 * 2 * 4 * 2);
 
 boost::shared_mutex _access;
 
@@ -79,84 +79,86 @@ inline float get_abs_val(std::complex<int8_t> t)
 }
 
 // From Phil Karn ka9q (modified)
-double true_freq(uint64_t freq_hz, uint32_t rate) {
-  const int VCO_MIN=1770000000u; // 1.77 GHz
-  const int VCO_MAX=3900000000u; // 3.54 GHz
-  const int MAX_DIV = 5;
+double true_freq(uint64_t freq_hz, uint32_t rate)
+{
+    const int VCO_MIN = 1770000000u;  // 1.77 GHz
+    const int VCO_MAX = 3900000000u;  // 3.54 GHz
+    const int MAX_DIV = 5;
 
-  // Clock divider set to 2 for the best resolution (25 MHz reference)
-  const uint32_t pll_ref = 25000000u/2;
+    // Clock divider set to 2 for the best resolution (25 MHz reference)
+    const uint32_t pll_ref = 25000000u / 2;
 
-  uint32_t lo_freq = rate/2;
-  freq_hz += lo_freq;
+    uint32_t lo_freq = rate / 2;
+    freq_hz += lo_freq;
 
-  if ( (freq_hz % pll_ref) == 0) {
-    return (double)freq_hz-lo_freq;
-  }
+    if ((freq_hz % pll_ref) == 0) {
+        return (double)freq_hz - lo_freq;
+    }
 
-  // Find divider to put VCO = f*2^(d+1) in range VCO_MIN to VCO_MAX
-  //          MHz             step, Hz
-  // 0: 885.0     1770.0      190.735
-  // 1: 442.50     885.00      95.367
-  // 2: 221.25     442.50      47.684
-  // 3: 110.625    221.25      23.842
-  // 4:  55.3125   110.625     11.921
-  // 5:  27.65625   55.312      5.960
-  int8_t div_num;
-  for (div_num = 0; div_num <= MAX_DIV; div_num++){
-    uint32_t vco = freq_hz << (div_num + 1);
-    if (VCO_MIN <= vco && vco <= VCO_MAX)
-      break;
-  }
-  if(div_num > MAX_DIV)
-    return 0; // Frequency out of range
+    // Find divider to put VCO = f*2^(d+1) in range VCO_MIN to VCO_MAX
+    //          MHz             step, Hz
+    // 0: 885.0     1770.0      190.735
+    // 1: 442.50     885.00      95.367
+    // 2: 221.25     442.50      47.684
+    // 3: 110.625    221.25      23.842
+    // 4:  55.3125   110.625     11.921
+    // 5:  27.65625   55.312      5.960
+    int8_t div_num;
+    for (div_num = 0; div_num <= MAX_DIV; div_num++) {
+        uint32_t vco = freq_hz << (div_num + 1);
+        if (VCO_MIN <= vco && vco <= VCO_MAX)
+            break;
+    }
+    if (div_num > MAX_DIV)
+        return 0;  // Frequency out of range
 
-  // PLL programming bits: Nint in upper 16 bits, Nfract in lower 16 bits
-  // Freq steps are pll_ref / 2^(16 + div_num) Hz
-  // Note the '+ (pll_ref >> 1)' term simply rounds the division to the nearest integer
-  uint32_t r = (((uint64_t) freq_hz << (div_num + 16)) + (pll_ref >> 1)) / pll_ref;
+    // PLL programming bits: Nint in upper 16 bits, Nfract in lower 16 bits
+    // Freq steps are pll_ref / 2^(16 + div_num) Hz
+    // Note the '+ (pll_ref >> 1)' term simply rounds the division to the nearest integer
+    uint32_t r = (((uint64_t)freq_hz << (div_num + 16)) + (pll_ref >> 1)) / pll_ref;
 
-  // This is a puzzle; is it related to spur suppression?
-  double offset = 0.25;
+    // This is a puzzle; is it related to spur suppression?
+    double offset = 0.25;
 
-  // printf("div_num: %u\n", div_num);
-  // switch(div_num){
-  // default: // 2, 1, 0
-  //  case 3:
-  //   offset = 0.25;
-  //   break;
-  // case 4:
-  //   offset = 0.5;
-  //   break;
-  // case 5:
-  //   offset = 1.0;
-  //   break;
-  // }
+    // printf("div_num: %u\n", div_num);
+    // switch(div_num){
+    // default: // 2, 1, 0
+    //  case 3:
+    //   offset = 0.25;
+    //   break;
+    // case 4:
+    //   offset = 0.5;
+    //   break;
+    // case 5:
+    //   offset = 1.0;
+    //   break;
+    // }
 
-  // Compute true frequency
-  return ((double)(r + offset) * pll_ref) / (double)(1 << (div_num + 16)) - lo_freq;
+    // Compute true frequency
+    return ((double)(r + offset) * pll_ref) / (double)(1 << (div_num + 16)) - lo_freq;
 }
 
-int parse_u64(const char* s, uint64_t* const value) {
+int parse_u64(const char *s, uint64_t *const value)
+{
     uint_fast8_t base = 10;
-    char* s_end;
+    char *s_end;
     uint64_t u64_value;
 
-    if( strlen(s) > 2 ) {
-        if( s[0] == '0' ) {
-            if( (s[1] == 'x') || (s[1] == 'X') ) {
+    if (strlen(s) > 2) {
+        if (s[0] == '0') {
+            if ((s[1] == 'x') || (s[1] == 'X')) {
                 base = 16;
                 s += 2;
-            } else if( (s[1] == 'b') || (s[1] == 'B') ) {
+            } else if ((s[1] == 'b') || (s[1] == 'B')) {
                 base = 2;
                 s += 2;
             }
         }
     }
 
-    s_end = (char*)s;
+    s_end     = (char *)s;
     u64_value = strtoull(s, &s_end, base);
-    if( (s != s_end) && (*s_end == 0) ) {
+    if ((s != s_end) && (*s_end == 0)) {
         *value = u64_value;
         return HYDRASDR_SUCCESS;
     } else {
@@ -164,18 +166,18 @@ int parse_u64(const char* s, uint64_t* const value) {
     }
 }
 
-int rx_callback(hydrasdr_transfer_t* transfer)
+int rx_callback(hydrasdr_transfer_t *transfer)
 {
     uint32_t ints_to_write;
-    int16_t* pt_rx_buffer;
+    int16_t *pt_rx_buffer;
 
     ints_to_write = transfer->sample_count * 2;
-    pt_rx_buffer = (int16_t*)transfer->samples;
+    pt_rx_buffer  = (int16_t *)transfer->samples;
 
     {
-        boost::unique_lock< boost::shared_mutex > lock(_access);
+        boost::unique_lock<boost::shared_mutex> lock(_access);
 
-        if(pt_rx_buffer) {
+        if (pt_rx_buffer) {
             for (uint32_t i = 0; i < ints_to_write; i++) {
                 cb.push_back(pt_rx_buffer[i]);
             }
@@ -184,7 +186,7 @@ int rx_callback(hydrasdr_transfer_t* transfer)
     return 0;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string merge_address, dev_given;
@@ -197,18 +199,18 @@ int main(int argc, char* argv[])
     double real_freq;
 
     // HydraSDR
-    struct hydrasdr_device* device = 0;
+    struct hydrasdr_device *device = 0;
     uint64_t serial_number_val;
     uint32_t *supported_samplerates;
     uint32_t sample_rate_u32 = 0;
     uint32_t nsrates;
     uint8_t register_value;
 
-    uint32_t vga_gain = DEFAULT_VGA_IF_GAIN;
-    uint32_t lna_gain = DEFAULT_LNA_GAIN;
+    uint32_t vga_gain   = DEFAULT_VGA_IF_GAIN;
+    uint32_t lna_gain   = DEFAULT_LNA_GAIN;
     uint32_t mixer_gain = DEFAULT_MIXER_GAIN;
 
-    uint32_t linearity_gain_val = 0;
+    uint32_t linearity_gain_val   = 0;
     uint32_t sensitivity_gain_val = 0;
 
     // setup the program options
@@ -270,33 +272,32 @@ int main(int argc, char* argv[])
         parse_u64(dev_given.c_str(), &serial_number_val);
     }
 
-    if(vga_gain > VGA_GAIN_MAX) {
+    if (vga_gain > VGA_GAIN_MAX) {
         fprintf(stderr, "argument error: vga_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(mixer_gain > MIXER_GAIN_MAX) {
+    if (mixer_gain > MIXER_GAIN_MAX) {
         fprintf(stderr, "argument error: mixer_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(lna_gain > LNA_GAIN_MAX) {
+    if (lna_gain > LNA_GAIN_MAX) {
         fprintf(stderr, "argument error: lna_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(linearity_gain_val > LINEARITY_GAIN_MAX) {
+    if (linearity_gain_val > LINEARITY_GAIN_MAX) {
         fprintf(stderr, "argument error: linearity_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if(sensitivity_gain_val > SENSITIVITY_GAIN_MAX) {
+    if (sensitivity_gain_val > SENSITIVITY_GAIN_MAX) {
         fprintf(stderr, "argument error: sensitivity_gain out of range\n");
         return EXIT_FAILURE;
     }
 
-    if( (linearity_gain == true) && (sensitivity_gain == true) )
-    {
+    if ((linearity_gain == true) && (sensitivity_gain == true)) {
         fprintf(stderr, "argument error: linearity_gain and sensitivity_gain are both set (choose only one option)\n");
         return EXIT_FAILURE;
     }
@@ -313,27 +314,27 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     // ZMQ
     void *zmq_server;
 
-    void *context = zmq_ctx_new();
+    void *context   = zmq_ctx_new();
     void *responder = zmq_socket(context, ZMQ_PUB);
-    int rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    int rc          = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
 
     std::string connect_string = "tcp://*:" + std::to_string(main_port);
-    rc = zmq_bind(responder, connect_string.c_str());
-    assert (rc == 0);
+    rc                         = zmq_bind(responder, connect_string.c_str());
+    assert(rc == 0);
     zmq_server = responder;
 
     // Merge
     void *merge_zmq = zmq_socket(context, ZMQ_SUB);
     if (merge) {
         connect_string = "tcp://" + merge_address + ":" + std::to_string(merge_port);
-        rc = zmq_connect(merge_zmq, connect_string.c_str());
+        rc             = zmq_connect(merge_zmq, connect_string.c_str());
         assert(rc == 0);
         zmq_setsockopt(merge_zmq, ZMQ_SUBSCRIBE, "", 0);
     }
@@ -341,16 +342,16 @@ int main(int argc, char* argv[])
     // create an hydrasdr device
 
     int result;
-    if(serial_number == true)
-    {
+    if (serial_number == true) {
         result = hydrasdr_open_sn(&device, serial_number_val);
-        if( result != HYDRASDR_SUCCESS ) {
-            fprintf(stderr, "hydrasdr_open_sn() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (result != HYDRASDR_SUCCESS) {
+            fprintf(stderr, "hydrasdr_open_sn() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                    result);
             return EXIT_FAILURE;
         }
     } else {
         result = hydrasdr_open(&device);
-        if( result != HYDRASDR_SUCCESS ) {
+        if (result != HYDRASDR_SUCCESS) {
             fprintf(stderr, "hydrasdr_open() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
             return EXIT_FAILURE;
         }
@@ -360,20 +361,21 @@ int main(int argc, char* argv[])
 
     result = hydrasdr_set_sample_type(device, sample_type_val);
     if (result != HYDRASDR_SUCCESS) {
-        fprintf(stderr, "hydrasdr_set_sample_type() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        fprintf(stderr, "hydrasdr_set_sample_type() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                result);
         hydrasdr_close(device);
         return EXIT_FAILURE;
     }
 
     // check sample rates
     hydrasdr_get_samplerates(device, &nsrates, 0);
-    supported_samplerates = (uint32_t *) malloc(nsrates * sizeof(uint32_t));
+    supported_samplerates = (uint32_t *)malloc(nsrates * sizeof(uint32_t));
     hydrasdr_get_samplerates(device, supported_samplerates, nsrates);
 
     int s;
     fprintf(stderr, "Supported sample rates:");
     for (s = 0; s < nsrates; s++) {
-        fprintf(stderr, " %d kS/s", supported_samplerates[s]/1000);
+        fprintf(stderr, " %d kS/s", supported_samplerates[s] / 1000);
         if (rate == supported_samplerates[s])
             sample_rate_u32 = supported_samplerates[s];
     }
@@ -381,7 +383,7 @@ int main(int argc, char* argv[])
 
     free(supported_samplerates);
 
-    if (sample_rate_u32==0) {
+    if (sample_rate_u32 == 0) {
         fprintf(stderr, "unsupported sample rate: %f\n", rate);
         exit(1);
     }
@@ -405,8 +407,7 @@ int main(int argc, char* argv[])
         exit(1);
     }
 
-    fprintf(stderr, "Device Serial Number: 0x%08X%08X\n",
-            device_info.part_serial.serial_no[2],
+    fprintf(stderr, "Device Serial Number: 0x%08X%08X\n", device_info.part_serial.serial_no[2],
             device_info.part_serial.serial_no[3]);
 
     fprintf(stderr, "Firmware Version: %s\n", device_info.firmware_version);
@@ -414,8 +415,9 @@ int main(int argc, char* argv[])
     result = hydrasdr_set_packing(device, (uint8_t)0);
     if (packing) {
         result = hydrasdr_set_packing(device, (uint8_t)packing);
-        if( result != HYDRASDR_SUCCESS ) {
-            fprintf(stderr, "hydrasdr_set_packing() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (result != HYDRASDR_SUCCESS) {
+            fprintf(stderr, "hydrasdr_set_packing() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                    result);
             hydrasdr_close(device);
             return EXIT_FAILURE;
         }
@@ -423,29 +425,30 @@ int main(int argc, char* argv[])
     }
 
     result = hydrasdr_set_rf_bias(device, (int)bias_tee);
-    if( result != HYDRASDR_SUCCESS ) {
-        fprintf(stderr, "hydrasdr_set_rf_bias() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+    if (result != HYDRASDR_SUCCESS) {
+        fprintf(stderr, "hydrasdr_set_rf_bias() failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                result);
         hydrasdr_close(device);
         return EXIT_FAILURE;
     }
 
     // check external ref
-    bool ref = false;
+    bool ref        = false;
     bool ref_signal = false;
 
-    result = hydrasdr_clockgen_read(device, 0, &register_value); 
+    result = hydrasdr_clockgen_read(device, 0, &register_value);
     if (result == HYDRASDR_SUCCESS)
         if ((register_value & 16) == 0)
             ref_signal = true;
 
-    fprintf(stderr, "External reference signal: %s\n", ref_signal ? "on" : "off"); 
+    fprintf(stderr, "External reference signal: %s\n", ref_signal ? "on" : "off");
 
-    result = hydrasdr_clockgen_read(device, 15, &register_value); 
+    result = hydrasdr_clockgen_read(device, 15, &register_value);
     if (result == HYDRASDR_SUCCESS)
         if ((register_value & 0x0C) != 0)
             ref = true;
 
-    fprintf(stderr, "External reference used: %s\n", ref ? "yes" : "no"); 
+    fprintf(stderr, "External reference used: %s\n", ref ? "yes" : "no");
 
     // Frequency
 
@@ -453,54 +456,56 @@ int main(int argc, char* argv[])
 
     if (ref) {
         real_freq = true_freq(freq, sample_rate_u32);
-        printf("True frequency (R820T): %f Hz\n",real_freq);
+        printf("True frequency (R820T): %f Hz\n", real_freq);
     } else
         real_freq = freq;
 
-    if( (linearity_gain == false) && (sensitivity_gain == false) )
-    {
+    if ((linearity_gain == false) && (sensitivity_gain == false)) {
         result = hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_VGA, static_cast<uint8_t>(vga_gain));
-        if( result != HYDRASDR_SUCCESS ) {
-            fprintf(stderr, "hydrasdr_set_gain(VGA) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (result != HYDRASDR_SUCCESS) {
+            fprintf(stderr, "hydrasdr_set_gain(VGA) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                    result);
         }
 
         result = hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_MIXER, static_cast<uint8_t>(mixer_gain));
-        if( result != HYDRASDR_SUCCESS ) {
-            fprintf(stderr, "hydrasdr_set_gain(MIXER) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (result != HYDRASDR_SUCCESS) {
+            fprintf(stderr, "hydrasdr_set_gain(MIXER) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                    result);
         }
 
         result = hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_LNA, static_cast<uint8_t>(lna_gain));
-        if( result != HYDRASDR_SUCCESS ) {
-            fprintf(stderr, "hydrasdr_set_gain(LNA) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (result != HYDRASDR_SUCCESS) {
+            fprintf(stderr, "hydrasdr_set_gain(LNA) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result),
+                    result);
         }
         gain = vga_gain + mixer_gain + lna_gain;
-    } else
-    {
-        if( linearity_gain == true )
-        {
-            result =  hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_LINEARITY, static_cast<uint8_t>(linearity_gain_val));
-            if( result != HYDRASDR_SUCCESS ) {
-                fprintf(stderr, "hydrasdr_set_gain(LINEARITY) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+    } else {
+        if (linearity_gain == true) {
+            result = hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_LINEARITY, static_cast<uint8_t>(linearity_gain_val));
+            if (result != HYDRASDR_SUCCESS) {
+                fprintf(stderr, "hydrasdr_set_gain(LINEARITY) failed: %s (%d)\n",
+                        hydrasdr_error_name((hydrasdr_error)result), result);
             }
             gain = linearity_gain_val;
         }
 
-        if( sensitivity_gain == true )
-        {
-            result =  hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_SENSITIVITY, static_cast<uint8_t>(sensitivity_gain_val));
-            if( result != HYDRASDR_SUCCESS ) {
-                fprintf(stderr, "hydrasdr_set_gain(SENSITIVITY) failed: %s (%d)\n", hydrasdr_error_name((hydrasdr_error)result), result);
+        if (sensitivity_gain == true) {
+            result =
+                hydrasdr_set_gain(device, HYDRASDR_GAIN_TYPE_SENSITIVITY, static_cast<uint8_t>(sensitivity_gain_val));
+            if (result != HYDRASDR_SUCCESS) {
+                fprintf(stderr, "hydrasdr_set_gain(SENSITIVITY) failed: %s (%d)\n",
+                        hydrasdr_error_name((hydrasdr_error)result), result);
             }
             gain = sensitivity_gain_val;
         }
     }
 
-    if( hydrasdr_start_rx(device, rx_callback, NULL) != HYDRASDR_SUCCESS ) {
+    if (hydrasdr_start_rx(device, rx_callback, NULL) != HYDRASDR_SUCCESS) {
         fprintf(stderr, "hydrasdr_start() failed.\n");
         exit(1);
     }
 
-    if( hydrasdr_set_freq(device, (uint32_t)freq) != HYDRASDR_SUCCESS ) {
+    if (hydrasdr_set_freq(device, (uint32_t)freq) != HYDRASDR_SUCCESS) {
         fprintf(stderr, "hydrasdr_set_freq() failed.\n");
         exit(1);
     }
@@ -514,22 +519,22 @@ int main(int argc, char* argv[])
     // seed random generator with seconds and microseconds
     srand(time_now.tv_usec + time_now.tv_sec);
 
- 	// Receive
+    // Receive
 
     if (total_num_samps == 0) {
         std::signal(SIGINT, &sig_int_handler);
         std::cout << "Press Ctrl + C to stop streaming..." << std::endl;
     }
 
-	size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;
+    size_t samps_per_buff = VRT_SAMPLES_PER_PACKET;
 
-	unsigned long long num_requested_samples = total_num_samps;
-    double time_requested = total_time;
-    bool int_second             = (bool)vm.count("int-second");
+    unsigned long long num_requested_samples = total_num_samps;
+    double time_requested                    = total_time;
+    bool int_second                          = (bool)vm.count("int-second");
 
     uint32_t buffer[SIZE];
 
-    bool first_frame = true;
+    bool first_frame     = true;
     bool context_changed = true;
 
     /* Warn if not standards compliant */
@@ -539,21 +544,19 @@ int main(int argc, char* argv[])
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time =
-        start_time + std::chrono::milliseconds(int64_t(1000 * time_requested));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * time_requested));
 
     // Track time and samps between updating the BW summary
     auto last_update                     = start_time;
     auto last_context                    = start_time;
     unsigned long long last_update_samps = 0;
 
-
     if (int_second) {
-    	gettimeofday(&time_now, nullptr);
-    	struct timeval new_time{};
-    	gettimeofday(&new_time, nullptr);
-        while (time_now.tv_sec==new_time.tv_sec)
-        	gettimeofday(&new_time, nullptr);
+        gettimeofday(&time_now, nullptr);
+        struct timeval new_time{};
+        gettimeofday(&new_time, nullptr);
+        while (time_now.tv_sec == new_time.tv_sec)
+            gettimeofday(&new_time, nullptr);
     }
 
     // Run this loop until either time expired (if a duration was given), until
@@ -563,168 +566,163 @@ int main(int argc, char* argv[])
     uint32_t frame_count = 0;
 
     uint32_t len;
-    int32_t status=0;
-    uint32_t num_words_read=0;
+    int32_t status          = 0;
+    uint32_t num_words_read = 0;
 
-    int16_t bodydata[samps_per_buff*2];
+    int16_t bodydata[samps_per_buff * 2];
 
     // flush merge queue
     if (merge)
-        while ( zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK) > 0 ) { }
+        while (zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK) > 0) {
+        }
 
     while (not stop_signal_called) {
 
         const auto now = std::chrono::steady_clock::now();
 
         {
-            boost::shared_lock< boost::shared_mutex > lock(_access);
-        	while (cb.size() > 2*samps_per_buff ) {
+            boost::shared_lock<boost::shared_mutex> lock(_access);
+            while (cb.size() > 2 * samps_per_buff) {
 
-            	gettimeofday(&time_now, nullptr);
+                gettimeofday(&time_now, nullptr);
 
-    	        if (first_frame) {
-    	            std::cout << boost::format(
-    	                             "First frame: %u full secs, %.09f frac secs")
-    	                             % time_now.tv_sec
-    	                             % (time_now.tv_usec/1e6)
-    	                      << std::endl;
-    	            first_frame = false;
-    	        }
+                if (first_frame) {
+                    std::cout << boost::format("First frame: %u full secs, %.09f frac secs") % time_now.tv_sec %
+                                     (time_now.tv_usec / 1e6)
+                              << std::endl;
+                    first_frame = false;
+                }
 
                 num_words_read = samps_per_buff;
 
-            	int16_t this_sample;
-    	        for (uint32_t i = 0; i < 2*samps_per_buff; i++) {
+                int16_t this_sample;
+                for (uint32_t i = 0; i < 2 * samps_per_buff; i++) {
                     this_sample = cb.front();
-        			cb.pop_front();
+                    cb.pop_front();
                     bodydata[i] = this_sample;
-        		}	
+                }
 
-    	        num_total_samps += num_words_read;
+                num_total_samps += num_words_read;
 
-    	        p.body = bodydata;
-    	        p.header.packet_count = (uint8_t)frame_count%16;
-    	        p.fields.integer_seconds_timestamp = time_now.tv_sec;
-    	        p.fields.fractional_seconds_timestamp = 1e6*time_now.tv_usec;
+                p.body                                = bodydata;
+                p.header.packet_count                 = (uint8_t)frame_count % 16;
+                p.fields.integer_seconds_timestamp    = time_now.tv_sec;
+                p.fields.fractional_seconds_timestamp = 1e6 * time_now.tv_usec;
 
-    	        zmq_msg_t msg;
-    	        int rc = zmq_msg_init_size (&msg, SIZE*4);
+                zmq_msg_t msg;
+                int rc = zmq_msg_init_size(&msg, SIZE * 4);
 
-    	        int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), SIZE, true);
+                int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), SIZE, true);
 
-    	        frame_count++;
+                frame_count++;
 
-    	        // VRT
-    	        zmq_msg_send(&msg, zmq_server, 0);
-    	        zmq_msg_close(&msg);
+                // VRT
+                zmq_msg_send(&msg, zmq_server, 0);
+                zmq_msg_close(&msg);
 
-    	        const auto time_since_last_context = now - last_context;
-    	        if (time_since_last_context > std::chrono::milliseconds(200)) {
+                const auto time_since_last_context = now - last_context;
+                if (time_since_last_context > std::chrono::milliseconds(200)) {
 
-    	            last_context = now;
+                    last_context = now;
 
-    	            // VITA 49.2
-    	            /* Initialize to reasonable values */
-    	            struct vrt_packet pc;
-    	            vrt_init_packet(&pc);
+                    // VITA 49.2
+                    /* Initialize to reasonable values */
+                    struct vrt_packet pc;
+                    vrt_init_packet(&pc);
 
-    	            /* VRT Configure. Note that context packets cannot have a trailer word. */
-    	            vrt_init_context_packet(&pc);
+                    /* VRT Configure. Note that context packets cannot have a trailer word. */
+                    vrt_init_context_packet(&pc);
 
-    	            gettimeofday(&time_now, nullptr);
-    	            pc.fields.integer_seconds_timestamp = time_now.tv_sec;
-    	            pc.fields.fractional_seconds_timestamp = 1e3*time_now.tv_usec;
+                    gettimeofday(&time_now, nullptr);
+                    pc.fields.integer_seconds_timestamp    = time_now.tv_sec;
+                    pc.fields.fractional_seconds_timestamp = 1e3 * time_now.tv_usec;
 
-    	            pc.fields.stream_id = p.fields.stream_id;
+                    pc.fields.stream_id = p.fields.stream_id;
 
-    	            pc.if_context.bandwidth                         = rate;
-    	            pc.if_context.sample_rate                       = rate;
-    	            pc.if_context.rf_reference_frequency            = real_freq+if_freq;
-    	            pc.if_context.rf_reference_frequency_offset     = 0;
-    	            pc.if_context.if_reference_frequency            = if_freq; // 0 for Zero-IF
-    	            pc.if_context.gain.stage1                       = gain;
-    	            pc.if_context.gain.stage2                       = 0;
+                    pc.if_context.bandwidth                     = rate;
+                    pc.if_context.sample_rate                   = rate;
+                    pc.if_context.rf_reference_frequency        = real_freq + if_freq;
+                    pc.if_context.rf_reference_frequency_offset = 0;
+                    pc.if_context.if_reference_frequency        = if_freq;  // 0 for Zero-IF
+                    pc.if_context.gain.stage1                   = gain;
+                    pc.if_context.gain.stage2                   = 0;
 
-    	            pc.if_context.state_and_event_indicators.reference_lock = ref;
+                    pc.if_context.state_and_event_indicators.reference_lock = ref;
 
-    	            pc.if_context.state_and_event_indicators.calibrated_time = false;
+                    pc.if_context.state_and_event_indicators.calibrated_time = false;
 
                     if (context_changed)
                         pc.if_context.context_field_change_indicator = true;
                     else
                         pc.if_context.context_field_change_indicator = false;
 
-    	            int32_t rv = vrt_write_packet(&pc, buffer, SIZE, true);
-    	            if (rv < 0) {
-    	                fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
-    	            }
+                    int32_t rv = vrt_write_packet(&pc, buffer, SIZE, true);
+                    if (rv < 0) {
+                        fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
+                    }
 
-    	            // ZMQ
-                    zmq_send (zmq_server, buffer, rv*4, 0);
+                    // ZMQ
+                    zmq_send(zmq_server, buffer, rv * 4, 0);
 
                     context_changed = false;
-    	        }
+                }
 
-    	        if (bw_summary) {
-    	            last_update_samps += num_words_read;
-    	            const auto time_since_last_update = now - last_update;
-    	            if (time_since_last_update > std::chrono::seconds(1)) {
+                if (bw_summary) {
+                    last_update_samps += num_words_read;
+                    const auto time_since_last_update = now - last_update;
+                    if (time_since_last_update > std::chrono::seconds(1)) {
 
-    	                const double time_since_last_update_s =
-    	                    std::chrono::duration<double>(time_since_last_update).count();
-    	                const double rate = double(last_update_samps) / time_since_last_update_s;
-    	                std::cout << "\t" << (rate / 1e6) << " Msps, ";
+                        const double time_since_last_update_s =
+                            std::chrono::duration<double>(time_since_last_update).count();
+                        const double rate = double(last_update_samps) / time_since_last_update_s;
+                        std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
-    	                last_update_samps = 0;
-    	                last_update       = now;
+                        last_update_samps = 0;
+                        last_update       = now;
 
-    	                float sum_i = 0;
-    	                uint32_t clip_i = 0;
+                        float sum_i     = 0;
+                        uint32_t clip_i = 0;
 
-    	                double datatype_max = 32767.;
+                        double datatype_max = 32767.;
 
-    	                for (int i=0; i<10000; i++ ) {
-    	                    auto sample_i = get_abs_val(bodydata[2*i]);
-    	                    sum_i += sample_i;
-    	                    if (sample_i > datatype_max*0.99)
-    	                        clip_i++;
-    	                }
-    	                sum_i = sum_i/10000;
-    	                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-    	                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-    	                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-    	                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/10000) << "% I clip.";
-    	                std::cout << std::endl;
-
-    	            }
-    	        }
-    	    }
-        }      
+                        for (int i = 0; i < 10000; i++) {
+                            auto sample_i = get_abs_val(bodydata[2 * i]);
+                            sum_i += sample_i;
+                            if (sample_i > datatype_max * 0.99)
+                                clip_i++;
+                        }
+                        sum_i = sum_i / 10000;
+                        std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                        std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                        std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                        std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / 10000) << "% I clip.";
+                        std::cout << std::endl;
+                    }
+                }
+            }
+        }
 
         // Merge
         if (merge) {
             int mergelen;
-            while ( (mergelen = zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK)) > 0  ) {
+            while ((mergelen = zmq_recv(merge_zmq, buffer, 100000, ZMQ_NOBLOCK)) > 0) {
                 zmq_msg_t msg;
-                zmq_msg_init_size (&msg, mergelen);
-                memcpy (zmq_msg_data(&msg), buffer, mergelen);
+                zmq_msg_init_size(&msg, mergelen);
+                memcpy(zmq_msg_data(&msg), buffer, mergelen);
                 zmq_msg_send(&msg, zmq_server, 0);
                 zmq_msg_close(&msg);
             }
         }
         usleep(10);
-
     }
 
     const auto actual_stop_time = std::chrono::steady_clock::now();
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps." << std::endl;
@@ -734,12 +732,12 @@ int main(int argc, char* argv[])
     hydrasdr_set_rf_bias(device, 0);
 
     /* clean up */
-    if( hydrasdr_stop_rx(device) != HYDRASDR_SUCCESS ) {
+    if (hydrasdr_stop_rx(device) != HYDRASDR_SUCCESS) {
         fprintf(stderr, "hydrasdr_stop() failed\n");
     }
 
-    if( hydrasdr_close(device) != HYDRASDR_SUCCESS ) {
-        fprintf(stderr,"hydrasdr_close() failed\n");
+    if (hydrasdr_close(device) != HYDRASDR_SUCCESS) {
+        fprintf(stderr, "hydrasdr_close() failed\n");
     }
 
     // finished

@@ -69,64 +69,65 @@ inline float get_abs_val(std::complex<int8_t> t)
 }
 
 // CUDA
-__global__
-void pfb(cuFloatComplex* __restrict__ data, cuFloatComplex* __restrict__ shift_reg, float* __restrict__ hh2, int bins, int samples_per_channel_out, int pfb_filter_taps, int osr)
+__global__ void pfb(cuFloatComplex *__restrict__ data, cuFloatComplex *__restrict__ shift_reg, float *__restrict__ hh2,
+                    int bins, int samples_per_channel_out, int pfb_filter_taps, int osr)
 {
-    int k = blockIdx.x*blockDim.x + threadIdx.x;
+    int k      = blockIdx.x * blockDim.x + threadIdx.x;
     int sample = blockIdx.y;
     int t, b;
 
-    uint32_t index = samples_per_channel_out - ( sample + 1) * ( bins / osr );
-    uint32_t shift = ( ( sample + 1 ) * ( bins / osr ) ) % bins;
+    uint32_t index = samples_per_channel_out - (sample + 1) * (bins / osr);
+    uint32_t shift = ((sample + 1) * (bins / osr)) % bins;
 
-    b = ( bins + k - shift ) % bins;
+    b = (bins + k - shift) % bins;
 
     cuFloatComplex tmp = make_cuFloatComplex(0, 0);
 
-    for (t=0; t < pfb_filter_taps; t++) {
-        tmp.x += shift_reg[ index + ((k+t*bins)%(bins*pfb_filter_taps)) ].x * hh2[ k + t * bins ];
-        tmp.y += shift_reg[ index + ((k+t*bins)%(bins*pfb_filter_taps)) ].y * hh2[ k + t * bins ];
+    for (t = 0; t < pfb_filter_taps; t++) {
+        tmp.x += shift_reg[index + ((k + t * bins) % (bins * pfb_filter_taps))].x * hh2[k + t * bins];
+        tmp.y += shift_reg[index + ((k + t * bins) % (bins * pfb_filter_taps))].y * hh2[k + t * bins];
     }
 
-    data[ sample * bins + b ] = tmp;
+    data[sample * bins + b] = tmp;
 }
 
 __device__ __forceinline__ int16_t float_to_int16(float x)
 {
     int v = static_cast<int>(lrintf(x));
-    v = max(-32768, min(32767, v));
+    v     = max(-32768, min(32767, v));
     return static_cast<int16_t>(v);
 }
 
-__global__
-void reorder(int iq_counter, cuFloatComplex* __restrict__ data, complex_i16* __restrict__ cuda_iq_buff, int bins, int samples_per_channel_out)
+__global__ void reorder(int iq_counter, cuFloatComplex *__restrict__ data, complex_i16 *__restrict__ cuda_iq_buff,
+                        int bins, int samples_per_channel_out)
 {
-    int k = blockIdx.x*blockDim.x + threadIdx.x;
-    int loops = blockIdx.y*blockDim.y + threadIdx.y;
+    int k     = blockIdx.x * blockDim.x + threadIdx.x;
+    int loops = blockIdx.y * blockDim.y + threadIdx.y;
 
     __shared__ cuFloatComplex tmp[2][2];
 
     if (k < bins && loops < samples_per_channel_out) {
 
-        int offset = k + ((k < bins/2) * 2 - 1) * bins/2;
+        int offset = k + ((k < bins / 2) * 2 - 1) * bins / 2;
 
-        tmp[threadIdx.y][threadIdx.x] = data[loops*bins+offset];
+        tmp[threadIdx.y][threadIdx.x] = data[loops * bins + offset];
     }
 
     __syncthreads();
 
     if (k < bins && loops < samples_per_channel_out) {
 
-        k = blockIdx.x*blockDim.x + threadIdx.y;
-        loops = blockIdx.y*blockDim.y + threadIdx.x;
+        k     = blockIdx.x * blockDim.x + threadIdx.y;
+        loops = blockIdx.y * blockDim.y + threadIdx.x;
 
-        cuda_iq_buff[k*samples_per_channel_out+loops+iq_counter].real = float_to_int16(tmp[threadIdx.x][threadIdx.y].x);
-        cuda_iq_buff[k*samples_per_channel_out+loops+iq_counter].imag = float_to_int16(tmp[threadIdx.x][threadIdx.y].y);
+        cuda_iq_buff[k * samples_per_channel_out + loops + iq_counter].real =
+            float_to_int16(tmp[threadIdx.x][threadIdx.y].x);
+        cuda_iq_buff[k * samples_per_channel_out + loops + iq_counter].imag =
+            float_to_int16(tmp[threadIdx.x][threadIdx.y].y);
     }
-    
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -195,9 +196,7 @@ int main(int argc, char* argv[])
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("VRT pfb channelizer. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application channelizes a VRT stream.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application channelizes a VRT stream.\n" << std::endl;
         return ~0;
     }
 
@@ -226,59 +225,58 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (!(vm.count("pub-port") > 0)) {
-        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*pub_instance;
+        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * pub_instance;
     }
 
     if (zmq_split) {
         main_port += channel;
         vrt_packet.channel_filt = 1;
     } else {
-        vrt_packet.channel_filt = 1<<channel;
+        vrt_packet.channel_filt = 1 << channel;
     }
 
-    void *zmq_server[100]; // TODO use MAX_CHANNELS
+    void *zmq_server[100];  // TODO use MAX_CHANNELS
     void *context = zmq_ctx_new();
     void *responder;
     int rc;
 
-    zmq_ctx_set (context, ZMQ_IO_THREADS, io_threads);
+    zmq_ctx_set(context, ZMQ_IO_THREADS, io_threads);
 
     // ZMQ
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    rc                         = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
-
 
     if (pub_zmq_split) {
         for (size_t ch = 0; ch < decimation; ch++) {
             responder = zmq_socket(context, ZMQ_PUB);
-            rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+            rc        = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
             assert(rc == 0);
-            std::string connect_string = "tcp://*:" + std::to_string(pub_port+ch);
-            rc = zmq_bind(responder, connect_string.c_str());
-            assert (rc == 0);
+            std::string connect_string = "tcp://*:" + std::to_string(pub_port + ch);
+            rc                         = zmq_bind(responder, connect_string.c_str());
+            assert(rc == 0);
             zmq_server[ch] = responder;
         }
     } else {
         responder = zmq_socket(context, ZMQ_PUB);
-        rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+        rc        = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
         assert(rc == 0);
         connect_string = "tcp://*:" + std::to_string(pub_port);
-        rc = zmq_bind(responder, connect_string.c_str());
-        assert (rc == 0);
+        rc             = zmq_bind(responder, connect_string.c_str());
+        assert(rc == 0);
         zmq_server[0] = responder;
     }
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t rx_buffer[ZMQ_BUFFER_SIZE];
     uint32_t tx_buffer[ZMQ_BUFFER_SIZE];
@@ -286,10 +284,10 @@ int main(int argc, char* argv[])
     uint64_t num_total_samps = 0;
 
     // Track time and samps between updating the BW summary
-    auto last_update                     = start_time;
+    auto last_update           = start_time;
     uint64_t last_update_samps = 0;
 
-    bool first_frame = true;
+    bool first_frame                           = true;
     uint64_t last_fractional_seconds_timestamp = 0;
 
     // set to true to process data before context
@@ -301,20 +299,19 @@ int main(int argc, char* argv[])
     vrt_init_data_packet(&p);
     p.fields.stream_id = 1;
 
-    uint32_t iq_counter = 0;
+    uint32_t iq_counter  = 0;
     uint32_t frame_count = 0;
 
     bool first_context = true;
 
-    uint64_t next_integer_seconds_timestamp = 0;
+    uint64_t next_integer_seconds_timestamp    = 0;
     uint64_t next_fractional_seconds_timestamp = 0;
 
     uint32_t buffer_frames = 0;
     uint32_t frame_counter = 0;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-           and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+           (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
         int len = zmq_recv(subscriber, rx_buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -330,23 +327,23 @@ int main(int argc, char* argv[])
             start_rx = true;
 
             if (frequency > 0) {
-                freq_offset = frequency-(double)vrt_context.rf_freq;
+                freq_offset = frequency - (double)vrt_context.rf_freq;
             }
 
             if (rate > 0) {
-                decimation = vrt_context.sample_rate/rate;
+                decimation = vrt_context.sample_rate / rate;
             } else {
-                rate = vrt_context.sample_rate/decimation;
+                rate = vrt_context.sample_rate / decimation;
             }
 
             // check for valid bandwidth
-            if ( fmod((float)vrt_context.sample_rate,rate) != 0) {
+            if (fmod((float)vrt_context.sample_rate, rate) != 0) {
                 printf("channel rate needs to be a divisor of the sample rate (%u).\n", vrt_context.sample_rate);
                 exit(1);
             }
 
             // check for valid frequency offset
-            if ( fabs(freq_offset) > vrt_context.sample_rate/2) {
+            if (fabs(freq_offset) > vrt_context.sample_rate / 2) {
                 printf("Selected frequency outside of stream\n");
                 exit(1);
             }
@@ -356,7 +353,7 @@ int main(int argc, char* argv[])
                 printf("decimation needs to be even.\n");
                 exit(1);
             }
-            
+
             // check for valid decimation
             if ((uint64_t)vrt_context.sample_rate % decimation != 0) {
                 printf("decimation needs to be a divisor of the sample rate (%u).\n", vrt_context.sample_rate);
@@ -372,16 +369,16 @@ int main(int argc, char* argv[])
             buffer_frames = gpu_frames * decimation / osr;
 
             // create FIR filter
-            uint32_t fir_order = taps_per_decimation*decimation-1;
-            num_taps = fir_order+1;
-            taps = (double*)malloc(sizeof(double)*num_taps);
+            uint32_t fir_order = taps_per_decimation * decimation - 1;
+            num_taps           = fir_order + 1;
+            taps               = (double *)malloc(sizeof(double) * num_taps);
             // hh2 = (float*)malloc(sizeof(float)*num_taps);
 
-            cudaMallocManaged((void**) &hh2, num_taps * sizeof(float));
+            cudaMallocManaged((void **)&hh2, num_taps * sizeof(float));
             cudaStreamAttachMemAsync(NULL, hh2, 0, cudaMemAttachHost);
             cudaStreamSynchronize(NULL);
 
-            double K = channel_bw*(fir_order/decimation);
+            double K = channel_bw * (fir_order / decimation);
 
             // Blackman window
             // double a0 = 0.42;
@@ -397,19 +394,19 @@ int main(int argc, char* argv[])
 
             double norm_sum = 0;
 
-            for (int i=0;i<fir_order;i++) {
-                int j = -(i - fir_order/2);
+            for (int i = 0; i < fir_order; i++) {
+                int j = -(i - fir_order / 2);
 
-                double x = pi*(double)j*(double)K/(double)fir_order;
+                double x = pi * (double)j * (double)K / (double)fir_order;
 
-                double blackman_window = a0 - a1*cos(2*pi*(double)i/((double)fir_order-1)) +
-                                            a2*cos(4*pi*(double)i/((double)fir_order-1)) +
-                                            a3*cos(6*pi*(double)i/((double)fir_order-1));
+                double blackman_window = a0 - a1 * cos(2 * pi * (double)i / ((double)fir_order - 1)) +
+                                         a2 * cos(4 * pi * (double)i / ((double)fir_order - 1)) +
+                                         a3 * cos(6 * pi * (double)i / ((double)fir_order - 1));
 
-                if (j==0) {
-                    taps[i] = blackman_window*(K/(double)fir_order);
+                if (j == 0) {
+                    taps[i] = blackman_window * (K / (double)fir_order);
                 } else {
-                    taps[i] = blackman_window*(K/(double)fir_order)*sin(x)/(x);
+                    taps[i] = blackman_window * (K / (double)fir_order) * sin(x) / (x);
                 }
 
                 norm_sum += taps[i];
@@ -417,34 +414,37 @@ int main(int argc, char* argv[])
 
             taps[fir_order] = 0;
 
-            for (uint32_t i=0; i<num_taps; i++) {
-                hh2[i] = taps[i]/norm_sum;
+            for (uint32_t i = 0; i < num_taps; i++) {
+                hh2[i] = taps[i] / norm_sum;
             }
 
             cudaStreamAttachMemAsync(NULL, hh2, 0, cudaMemAttachGlobal);
 
-            int rank = 1;
-            int n[] = {(int)decimation};
-            int howmany = buffer_frames*osr*VRT_SAMPLES_PER_PACKET/decimation;
+            int rank    = 1;
+            int n[]     = {(int)decimation};
+            int howmany = buffer_frames * osr * VRT_SAMPLES_PER_PACKET / decimation;
             int idist = decimation, odist = decimation;
-            int istride = 1, ostride = 1; // array is contiguous in memory
+            int istride = 1, ostride = 1;  // array is contiguous in memory
             int *inembed = n, *onembed = n;
 
-            cufftPlanMany(&cuda_plan, rank, n, inembed, istride, idist,
-                            onembed, ostride, odist, CUFFT_C2C, howmany);
+            cufftPlanMany(&cuda_plan, rank, n, inembed, istride, idist, onembed, ostride, odist, CUFFT_C2C, howmany);
 
             // CUDA
-            cudaMalloc((void**) &cuda_shift_reg, (buffer_frames+1)*VRT_SAMPLES_PER_PACKET * sizeof(cuFloatComplex));
-            cudaMallocHost((void **)&shift_reg,  (buffer_frames+1)*VRT_SAMPLES_PER_PACKET * sizeof(std::complex<float>));
-            
-            cudaMalloc((void**) &cuda_poly_filter_out, sizeof(cufftComplex)*buffer_frames*VRT_SAMPLES_PER_PACKET*osr);
-            cudaMallocHost((void **)&ifft_out,  buffer_frames*VRT_SAMPLES_PER_PACKET*osr*sizeof(std::complex<float>));
+            cudaMalloc((void **)&cuda_shift_reg, (buffer_frames + 1) * VRT_SAMPLES_PER_PACKET * sizeof(cuFloatComplex));
+            cudaMallocHost((void **)&shift_reg,
+                           (buffer_frames + 1) * VRT_SAMPLES_PER_PACKET * sizeof(std::complex<float>));
 
-            cudaMalloc((void**) &cuda_iq_buff, sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET);
-            cudaMallocHost((void **)&iq_buff,  sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET);
+            cudaMalloc((void **)&cuda_poly_filter_out,
+                       sizeof(cufftComplex) * buffer_frames * VRT_SAMPLES_PER_PACKET * osr);
+            cudaMallocHost((void **)&ifft_out,
+                           buffer_frames * VRT_SAMPLES_PER_PACKET * osr * sizeof(std::complex<float>));
+
+            cudaMalloc((void **)&cuda_iq_buff,
+                       sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET);
+            cudaMallocHost((void **)&iq_buff,
+                           sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET);
 
             cudaStreamSynchronize(NULL);
-
         }
 
         if (start_rx and vrt_packet.context) {
@@ -453,75 +453,75 @@ int main(int argc, char* argv[])
             vrt_init_packet(&pc);
             vrt_init_context_packet(&pc);
 
-            pc.fields.integer_seconds_timestamp = vrt_context.integer_seconds_timestamp;
+            pc.fields.integer_seconds_timestamp    = vrt_context.integer_seconds_timestamp;
             pc.fields.fractional_seconds_timestamp = vrt_context.fractional_seconds_timestamp;
 
-            if (doppler_rate!=0 || first_context) {
+            if (doppler_rate != 0 || first_context) {
                 pc.if_context.context_field_change_indicator = true;
-                first_context = false;
-            }
-            else
+                first_context                                = false;
+            } else
                 pc.if_context.context_field_change_indicator = false;
 
-            pc.if_context.bandwidth = vrt_context.bandwidth;
-            pc.if_context.sample_rate = osr*vrt_context.sample_rate/decimation;
+            pc.if_context.bandwidth                     = vrt_context.bandwidth;
+            pc.if_context.sample_rate                   = osr * vrt_context.sample_rate / decimation;
             pc.if_context.rf_reference_frequency_offset = 0;
-            pc.if_context.if_reference_frequency = 0;
-            pc.if_context.if_band_offset = 0;
-            pc.if_context.gain.stage1 = vrt_context.gain;
-            pc.if_context.gain.stage2 = 0;
+            pc.if_context.if_reference_frequency        = 0;
+            pc.if_context.if_band_offset                = 0;
+            pc.if_context.gain.stage1                   = vrt_context.gain;
+            pc.if_context.gain.stage2                   = 0;
 
-            pc.if_context.state_and_event_indicators.has.reference_lock = true;
-            pc.if_context.state_and_event_indicators.reference_lock = vrt_context.reflock;
+            pc.if_context.state_and_event_indicators.has.reference_lock  = true;
+            pc.if_context.state_and_event_indicators.reference_lock      = vrt_context.reflock;
             pc.if_context.state_and_event_indicators.has.calibrated_time = true;
-            pc.if_context.state_and_event_indicators.calibrated_time = vrt_context.time_cal;
+            pc.if_context.state_and_event_indicators.calibrated_time     = vrt_context.time_cal;
 
             // TODO: check if present
-            pc.if_context.has.temperature  = true;
-            pc.if_context.temperature = vrt_context.temperature;
+            pc.if_context.has.temperature                = true;
+            pc.if_context.temperature                    = vrt_context.temperature;
             pc.if_context.has.timestamp_calibration_time = true;
-            pc.if_context.timestamp_calibration_time = vrt_context.timestamp_calibration_time;
+            pc.if_context.timestamp_calibration_time     = vrt_context.timestamp_calibration_time;
 
             for (int dec = 0; dec < decimation; dec++) {
-     
+
                 if (pub_zmq_split)
                     pc.fields.stream_id = 1;
-                else 
-                    pc.fields.stream_id = 1<<dec;
+                else
+                    pc.fields.stream_id = 1 << dec;
 
-                pc.if_context.rf_reference_frequency = (double)vrt_context.rf_freq + ((double)dec-(double)decimation/2.0)*(double)vrt_context.sample_rate/(double)decimation;
+                pc.if_context.rf_reference_frequency =
+                    (double)vrt_context.rf_freq +
+                    ((double)dec - (double)decimation / 2.0) * (double)vrt_context.sample_rate / (double)decimation;
 
                 pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-                int32_t rv = vrt_write_packet(&pc, tx_buffer, VRT_DATA_PACKET_SIZE, true);
+                int32_t rv             = vrt_write_packet(&pc, tx_buffer, VRT_DATA_PACKET_SIZE, true);
                 if (rv < 0) {
                     fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                 }
 
                 // ZMQ
                 if (pub_zmq_split)
-                    zmq_send (zmq_server[dec], tx_buffer, rv*4, 0);
+                    zmq_send(zmq_server[dec], tx_buffer, rv * 4, 0);
                 else
-                    zmq_send (zmq_server[0], tx_buffer, rv*4, 0);
+                    zmq_send(zmq_server[0], tx_buffer, rv * 4, 0);
             }
-
         }
 
         if (start_rx and vrt_packet.data) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
-                    stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+                    start_time  = now;
+                    stop_time   = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
                 }
             }
 
@@ -533,65 +533,56 @@ int main(int argc, char* argv[])
             // Assumes ci16_le
             for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
                 int16_t re;
-                memcpy(&re, (char*)&rx_buffer[vrt_packet.offset+i], 2);
+                memcpy(&re, (char *)&rx_buffer[vrt_packet.offset + i], 2);
                 int16_t img;
-                memcpy(&img, (char*)&rx_buffer[vrt_packet.offset+i]+2, 2);
+                memcpy(&img, (char *)&rx_buffer[vrt_packet.offset + i] + 2, 2);
 
-                shift_reg[(buffer_frames-frame_counter-1)*VRT_SAMPLES_PER_PACKET+vrt_packet.num_rx_samps-i-1] = std::complex<float>(re,img);
+                shift_reg[(buffer_frames - frame_counter - 1) * VRT_SAMPLES_PER_PACKET + vrt_packet.num_rx_samps - i -
+                          1] = std::complex<float>(re, img);
             }
 
             frame_counter += 1;
 
             if (frame_counter == buffer_frames) {
 
-                int samples_per_channel_out = buffer_frames*osr*VRT_SAMPLES_PER_PACKET/decimation;
+                int samples_per_channel_out = buffer_frames * osr * VRT_SAMPLES_PER_PACKET / decimation;
 
-                int block_samples_in = buffer_frames*VRT_SAMPLES_PER_PACKET;
+                int block_samples_in = buffer_frames * VRT_SAMPLES_PER_PACKET;
 
                 int bins = decimation;
 
                 int pfb_filter_taps = taps_per_decimation;
 
-                cudaMemcpy(
-                    cuda_shift_reg,
-                    shift_reg,
-                    (buffer_frames*VRT_SAMPLES_PER_PACKET + bins * pfb_filter_taps / 2) * sizeof(std::complex<float>),
-                    cudaMemcpyHostToDevice
-                );
+                cudaMemcpy(cuda_shift_reg, shift_reg,
+                           (buffer_frames * VRT_SAMPLES_PER_PACKET + bins * pfb_filter_taps / 2) *
+                               sizeof(std::complex<float>),
+                           cudaMemcpyHostToDevice);
 
                 // PFB
-                dim3 dimBlock(bins,samples_per_channel_out);
+                dim3 dimBlock(bins, samples_per_channel_out);
 
-                pfb<<<dimBlock,1>>>(
-                    cuda_poly_filter_out,
-                    cuda_shift_reg,
-                    hh2,
-                    bins,
-                    block_samples_in,
-                    pfb_filter_taps,
-                    osr
-                );
+                pfb<<<dimBlock, 1>>>(cuda_poly_filter_out, cuda_shift_reg, hh2, bins, block_samples_in, pfb_filter_taps,
+                                     osr);
 
                 // iFFT
-                if (cufftExecC2C(cuda_plan, cuda_poly_filter_out, cuda_poly_filter_out, CUFFT_INVERSE) != CUFFT_SUCCESS){
+                if (cufftExecC2C(cuda_plan, cuda_poly_filter_out, cuda_poly_filter_out, CUFFT_INVERSE) !=
+                    CUFFT_SUCCESS) {
                     printf("CUFFT error: ExecC2C Inverse failed\n");
                     exit(1);
                 }
 
-                dim3 dimBlock_reorder((bins)/2,(samples_per_channel_out)/2,1);
-                dim3 threadBlock(2,2,1);
+                dim3 dimBlock_reorder((bins) / 2, (samples_per_channel_out) / 2, 1);
+                dim3 threadBlock(2, 2, 1);
 
                 // fft_shift
-                reorder<<<dimBlock_reorder,threadBlock>>>(iq_counter, cuda_poly_filter_out, (complex_i16*)cuda_iq_buff, bins, samples_per_channel_out);
+                reorder<<<dimBlock_reorder, threadBlock>>>(iq_counter, cuda_poly_filter_out,
+                                                           (complex_i16 *)cuda_iq_buff, bins, samples_per_channel_out);
 
                 cudaDeviceSynchronize();
 
-                cudaMemcpy(
-                    iq_buff,
-                    cuda_iq_buff,
-                    sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET,
-                    cudaMemcpyDeviceToHost
-                );
+                cudaMemcpy(iq_buff, cuda_iq_buff,
+                           sizeof(std::complex<int16_t>) * decimation * gpu_frames * VRT_SAMPLES_PER_PACKET,
+                           cudaMemcpyDeviceToHost);
 
                 int noverlap = bins * pfb_filter_taps / 2;
                 memcpy(&shift_reg[block_samples_in], shift_reg, noverlap * sizeof(std::complex<float>));
@@ -600,27 +591,27 @@ int main(int argc, char* argv[])
 
                 frame_counter = 0;
 
-                while (iq_counter>=VRT_SAMPLES_PER_PACKET) {
+                while (iq_counter >= VRT_SAMPLES_PER_PACKET) {
 
                     iq_counter -= VRT_SAMPLES_PER_PACKET;
 
-                    p.fields.integer_seconds_timestamp = next_integer_seconds_timestamp;
+                    p.fields.integer_seconds_timestamp    = next_integer_seconds_timestamp;
                     p.fields.fractional_seconds_timestamp = next_fractional_seconds_timestamp;
-                    p.header.packet_count = (uint8_t)frame_count%16;
+                    p.header.packet_count                 = (uint8_t)frame_count % 16;
                     frame_count++;
 
-                    next_integer_seconds_timestamp = 0;
+                    next_integer_seconds_timestamp    = 0;
                     next_fractional_seconds_timestamp = 0;
 
                     for (int dec = 0; dec < decimation; dec++) {
-                        p.body = (char*)&iq_buff[dec*VRT_SAMPLES_PER_PACKET];
+                        p.body = (char *)&iq_buff[dec * VRT_SAMPLES_PER_PACKET];
                         if (pub_zmq_split)
                             p.fields.stream_id = 1;
-                        else 
-                            p.fields.stream_id = 1<<dec;
+                        else
+                            p.fields.stream_id = 1 << dec;
 
                         zmq_msg_t msg;
-                        int rc = zmq_msg_init_size (&msg, VRT_DATA_PACKET_SIZE*4);
+                        int rc     = zmq_msg_init_size(&msg, VRT_DATA_PACKET_SIZE * 4);
                         int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), VRT_DATA_PACKET_SIZE, true);
 
                         if (pub_zmq_split)
@@ -631,17 +622,13 @@ int main(int argc, char* argv[])
                     }
 
                     num_total_samps += vrt_packet.num_rx_samps;
-
                 }
-            
             }
 
             if (start_rx and first_frame) {
-                std::cout << boost::format(
-                                 "# First frame: %u samples, %u full secs, %.09f frac secs")
-                                 % vrt_packet.num_rx_samps
-                                 % vrt_packet.integer_seconds_timestamp
-                                 % ((double)vrt_packet.fractional_seconds_timestamp/1e12)
+                std::cout << boost::format("# First frame: %u samples, %u full secs, %.09f frac secs") %
+                                 vrt_packet.num_rx_samps % vrt_packet.integer_seconds_timestamp %
+                                 ((double)vrt_packet.fractional_seconds_timestamp / 1e12)
                           << std::endl;
                 first_frame = false;
             }
@@ -649,20 +636,15 @@ int main(int argc, char* argv[])
 
         if (vrt_packet.extended_context) {
             zmq_msg_t msg;
-            zmq_msg_init_size (&msg, len);
-            memcpy (zmq_msg_data(&msg), rx_buffer, len);
-            zmq_msg_send(&msg, zmq_server[0], 0); // TODO send to all channels
+            zmq_msg_init_size(&msg, len);
+            memcpy(zmq_msg_data(&msg), rx_buffer, len);
+            zmq_msg_send(&msg, zmq_server[0], 0);  // TODO send to all channels
             zmq_msg_close(&msg);
         }
 
         if (progress && vrt_packet.data)
-            show_progress_stats(
-                now,
-                &last_update,
-                &last_update_samps,
-                &rx_buffer[vrt_packet.offset],
-                vrt_packet.num_rx_samps, channel
-            );           
+            show_progress_stats(now, &last_update, &last_update_samps, &rx_buffer[vrt_packet.offset],
+                                vrt_packet.num_rx_samps, channel);
     }
 
     zmq_close(subscriber);
@@ -674,5 +656,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

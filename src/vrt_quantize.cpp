@@ -82,20 +82,15 @@ inline float get_abs_val(std::complex<int8_t> t)
  * complex samples. The dispersion is the mean square in RMS mode, or the mean
  * absolute deviation around ref in MAD mode. Index 0 is the real component,
  * index 1 the imaginary one; they are treated as independent samplers. */
-static void accumulate_levels(const uint32_t* payload,
-                              uint32_t num_samps,
-                              bool mad,
-                              const double* ref,
-                              double* mean,
-                              double* dispersion)
+static void accumulate_levels(const uint32_t *payload, uint32_t num_samps, bool mad, const double *ref, double *mean,
+                              double *dispersion)
 {
     double sum[2] = {0, 0};
     double acc[2] = {0, 0};
 
     for (uint32_t i = 0; i < num_samps; i++) {
         const uint32_t word = payload[i];
-        const double   v[2] = {(double)(int16_t)(word & 0xFFFF),
-                               (double)(int16_t)((word >> 16) & 0xFFFF)};
+        const double v[2]   = {(double)(int16_t)(word & 0xFFFF), (double)(int16_t)((word >> 16) & 0xFFFF)};
         for (int c = 0; c < 2; c++) {
             sum[c] += v[c];
             acc[c] += mad ? std::fabs(v[c] - ref[c]) : v[c] * v[c];
@@ -110,7 +105,7 @@ static void accumulate_levels(const uint32_t* payload,
 
 /* Update packet_size in the header of a data packet whose payload length has
  * changed. Returns the new packet length in bytes, or -1 on failure. */
-static int update_packet_size(uint32_t* buffer, uint32_t offset, size_t payload_words)
+static int update_packet_size(uint32_t *buffer, uint32_t offset, size_t payload_words)
 {
     struct vrt_header h;
 
@@ -135,14 +130,10 @@ static int update_packet_size(uint32_t* buffer, uint32_t offset, size_t payload_
  * size the data packets now carry, so that downstream tools (and --unpack)
  * can tell how many bits per component there are. Returns the length of the
  * rewritten packet in bytes, or -1 if it could not be rewritten. */
-static int rewrite_payload_format(const uint32_t* in,
-                                  int len,
-                                  uint32_t bits,
-                                  uint32_t* out,
-                                  int32_t out_words)
+static int rewrite_payload_format(const uint32_t *in, int len, uint32_t bits, uint32_t *out, int32_t out_words)
 {
-    struct vrt_header     h;
-    struct vrt_fields     f;
+    struct vrt_header h;
+    struct vrt_fields f;
     struct vrt_if_context c;
 
     const int32_t words = len / 4;
@@ -193,7 +184,7 @@ static int rewrite_payload_format(const uint32_t* in,
     return rv * 4;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -290,11 +281,11 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (!(vm.count("pub-port") > 0)) {
-        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*pub_instance;
+        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * pub_instance;
     }
 
     // if (zmq_split) {
@@ -304,28 +295,28 @@ int main(int argc, char* argv[])
     //     vrt_packet.channel_filt = 1<<channel;
     // }
 
-    vrt_packet.channel_filt = 1<<channel;
+    vrt_packet.channel_filt = 1 << channel;
     // vrt_packet.channel_filt |= 1<<(channel+1);
 
     // ZMQ
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     void *responder = zmq_socket(context, ZMQ_PUB);
-    rc = zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    rc              = zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     connect_string = "tcp://*:" + std::to_string(pub_port);
-    rc = zmq_bind(responder, connect_string.c_str());
-    assert (rc == 0);
+    rc             = zmq_bind(responder, connect_string.c_str());
+    assert(rc == 0);
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
     uint32_t data_buffer[VRT_SAMPLES_PER_PACKET];
@@ -334,11 +325,11 @@ int main(int argc, char* argv[])
     uint64_t num_total_samps = 0;
 
     // Track time and samps between updating the BW summary
-    auto last_update = start_time;
+    auto last_update           = start_time;
     uint64_t last_update_samps = 0;
 
     // Level estimator state, index 0 is the real, index 1 the imaginary component
-    bool   levels_valid = false;
+    bool levels_valid          = false;
     double level_mean[2]       = {0, 0};
     double level_dispersion[2] = {0, 0};
     double sigma[2]            = {0, 0};
@@ -347,16 +338,16 @@ int main(int argc, char* argv[])
     // Quantizer state occupancy since the last statistics line
     uint64_t state_count[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
     uint64_t state_samps       = 0;
-    auto     last_stats        = start_time;
+    auto last_stats            = start_time;
 
     // Bits per component of the incoming stream, when unpacking
-    uint32_t unpack_bits    = bits;
-    bool     unpack_warned  = false;
+    uint32_t unpack_bits = bits;
+    bool unpack_warned   = false;
 
     // Reset the level estimate when the receiver gain changes
     int32_t last_gain = 0;
 
-    bool first_frame = true;
+    bool first_frame                           = true;
     uint64_t last_fractional_seconds_timestamp = 0;
 
     // set to true to process data before context
@@ -374,9 +365,8 @@ int main(int argc, char* argv[])
 
     int len;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-           and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+           (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
         const auto now = std::chrono::steady_clock::now();
 
@@ -389,7 +379,7 @@ int main(int argc, char* argv[])
 
         if (not start_rx and vrt_packet.context) {
             vrt_print_context(&vrt_context);
-            start_rx = true;
+            start_rx  = true;
             last_gain = vrt_context.gain;
             // Possibly do something with context here
             // vrt_context
@@ -420,17 +410,16 @@ int main(int argc, char* argv[])
 
             // Signal the sample size the data packets now carry
             const uint32_t bits_out = unpack ? 16 : bits;
-            const int      ctx_len =
-                rewrite_payload_format(buffer, len, bits_out, context_buffer, VRT_CONTEXT_BUFFER_WORDS);
+            const int ctx_len = rewrite_payload_format(buffer, len, bits_out, context_buffer, VRT_CONTEXT_BUFFER_WORDS);
 
             zmq_msg_t msg;
             if (ctx_len > 0) {
-                zmq_msg_init_size (&msg, ctx_len);
-                memcpy (zmq_msg_data(&msg), context_buffer, ctx_len);
+                zmq_msg_init_size(&msg, ctx_len);
+                memcpy(zmq_msg_data(&msg), context_buffer, ctx_len);
             } else {
                 // Could not be rewritten, forward it unchanged
-                zmq_msg_init_size (&msg, len);
-                memcpy (zmq_msg_data(&msg), buffer, len);
+                zmq_msg_init_size(&msg, len);
+                memcpy(zmq_msg_data(&msg), buffer, len);
             }
             zmq_msg_send(&msg, responder, 0);
             zmq_msg_close(&msg);
@@ -439,31 +428,26 @@ int main(int argc, char* argv[])
         if (start_rx and vrt_packet.data) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
-                    stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+                    start_time  = now;
+                    stop_time   = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
                 }
             }
         }
 
         if (progress && vrt_packet.data && !unpack)
-            show_progress_stats(
-                now,
-                &last_update,
-                &last_update_samps,
-                &buffer[vrt_packet.offset],
-                vrt_packet.num_rx_samps, 0
-            );
+            show_progress_stats(now, &last_update, &last_update_samps, &buffer[vrt_packet.offset],
+                                vrt_packet.num_rx_samps, 0);
 
         if (start_rx and vrt_packet.data and vrt_packet.num_rx_samps > 0) {
 
@@ -473,8 +457,8 @@ int main(int argc, char* argv[])
             if (!unpack) {
 
                 // For a 16-bit complex stream one word holds one sample
-                const uint32_t num_samps      = vrt_packet.num_rx_samps;
-                const uint32_t bits_per_samp  = 2 * bits;
+                const uint32_t num_samps     = vrt_packet.num_rx_samps;
+                const uint32_t bits_per_samp = 2 * bits;
 
                 // Estimate the level of this packet. Not needed for a plain
                 // sign bit, but still worth having for the statistics line.
@@ -482,16 +466,16 @@ int main(int argc, char* argv[])
 
                     double packet_mean[2], packet_dispersion[2];
 
-                    accumulate_levels(&buffer[vrt_packet.offset], num_samps, mad, level_mean,
-                                      packet_mean, packet_dispersion);
+                    accumulate_levels(&buffer[vrt_packet.offset], num_samps, mad, level_mean, packet_mean,
+                                      packet_dispersion);
 
                     if (not levels_valid) {
                         // The first packet has no earlier mean to deviate from,
                         // so redo the pass now that its own mean is known
                         if (mad) {
                             double redo_mean[2];
-                            accumulate_levels(&buffer[vrt_packet.offset], num_samps, mad, packet_mean,
-                                              redo_mean, packet_dispersion);
+                            accumulate_levels(&buffer[vrt_packet.offset], num_samps, mad, packet_mean, redo_mean,
+                                              packet_dispersion);
                         }
                         for (int c = 0; c < 2; c++) {
                             level_mean[c]       = packet_mean[c];
@@ -505,7 +489,7 @@ int main(int argc, char* argv[])
                         if (vrt_context.sample_rate > 0 and tau > 0)
                             alpha = 1.0 - exp(-((double)num_samps / vrt_context.sample_rate) / tau);
                         for (int c = 0; c < 2; c++) {
-                            level_mean[c]       += alpha * (packet_mean[c] - level_mean[c]);
+                            level_mean[c] += alpha * (packet_mean[c] - level_mean[c]);
                             level_dispersion[c] += alpha * (packet_dispersion[c] - level_dispersion[c]);
                         }
                     }
@@ -514,8 +498,7 @@ int main(int argc, char* argv[])
                         if (mad)
                             sigma[c] = MAD_TO_SIGMA * level_dispersion[c];
                         else
-                            sigma[c] = sqrt(std::max(0.0, level_dispersion[c]
-                                                          - level_mean[c] * level_mean[c]));
+                            sigma[c] = sqrt(std::max(0.0, level_dispersion[c] - level_mean[c] * level_mean[c]));
                         if (sigma_fixed[c] > 0)
                             sigma[c] = sigma_fixed[c];
                         level_threshold[c] = threshold * sigma[c];
@@ -526,9 +509,8 @@ int main(int argc, char* argv[])
 
                 for (uint32_t i = 0; i < num_samps; i++) {
 
-                    const uint32_t word = buffer[vrt_packet.offset+i];
-                    const int16_t  v[2] = {(int16_t)(word & 0xFFFF),
-                                           (int16_t)((word >> 16) & 0xFFFF)};
+                    const uint32_t word = buffer[vrt_packet.offset + i];
+                    const int16_t v[2]  = {(int16_t)(word & 0xFFFF), (int16_t)((word >> 16) & 0xFFFF)};
 
                     for (int c = 0; c < 2; c++) {
 
@@ -551,7 +533,7 @@ int main(int argc, char* argv[])
 
                         // A field never straddles a word boundary, both 2 and 4
                         // bits per sample divide 32
-                        const size_t bit_pos = i*bits_per_samp + c*bits;
+                        const size_t bit_pos = i * bits_per_samp + c * bits;
                         data_buffer[bit_pos / 32] |= code << (bit_pos % 32);
                     }
                 }
@@ -567,21 +549,21 @@ int main(int argc, char* argv[])
                 // Take the payload length from the received message rather than
                 // from packet_size, which older versions left at the unquantized
                 // length after shrinking the payload
-                if (len/4 <= (int)vrt_packet.offset) {
+                if (len / 4 <= (int)vrt_packet.offset) {
                     fprintf(stderr, "# Error: packet of %d bytes has no payload\n", len);
                     continue;
                 }
 
-                const size_t payload_words = len/4 - vrt_packet.offset;
-                num_samps     = payload_words * 32 / bits_per_samp;
+                const size_t payload_words = len / 4 - vrt_packet.offset;
+                num_samps                  = payload_words * 32 / bits_per_samp;
 
                 if (num_samps > VRT_SAMPLES_PER_PACKET) {
-                    fprintf(stderr, "# Error: %zu samples in packet, truncating to %u\n",
-                            num_samps, VRT_SAMPLES_PER_PACKET);
+                    fprintf(stderr, "# Error: %zu samples in packet, truncating to %u\n", num_samps,
+                            VRT_SAMPLES_PER_PACKET);
                     num_samps = VRT_SAMPLES_PER_PACKET;
                 }
 
-                const int16_t* levels = (unpack_bits == 1) ? levels_1_bit : levels_2_bit;
+                const int16_t *levels = (unpack_bits == 1) ? levels_1_bit : levels_2_bit;
                 const uint32_t mask   = (1u << unpack_bits) - 1;
 
                 memset(data_buffer, 0, VRT_SAMPLES_PER_PACKET * sizeof(uint32_t));
@@ -591,10 +573,9 @@ int main(int argc, char* argv[])
                     uint16_t v[2];
 
                     for (int c = 0; c < 2; c++) {
-                        const size_t   bit_pos = i*bits_per_samp + c*unpack_bits;
-                        const uint32_t code    =
-                            (buffer[vrt_packet.offset + bit_pos/32] >> (bit_pos % 32)) & mask;
-                        v[c] = (uint16_t)levels[code];
+                        const size_t bit_pos = i * bits_per_samp + c * unpack_bits;
+                        const uint32_t code  = (buffer[vrt_packet.offset + bit_pos / 32] >> (bit_pos % 32)) & mask;
+                        v[c]                 = (uint16_t)levels[code];
                     }
 
                     data_buffer[i] = ((uint32_t)v[1] << 16) | v[0];
@@ -604,38 +585,31 @@ int main(int argc, char* argv[])
                 new_data_len_words = num_samps;
             }
 
-            memcpy((char*)&buffer[vrt_packet.offset], (char*)data_buffer,
-                   new_data_len_words * sizeof(uint32_t));
+            memcpy((char *)&buffer[vrt_packet.offset], (char *)data_buffer, new_data_len_words * sizeof(uint32_t));
 
             len = update_packet_size(buffer, vrt_packet.offset, new_data_len_words);
             if (len < 0)
                 break;
 
             zmq_msg_t msg;
-            zmq_msg_init_size (&msg, len);
-            memcpy (zmq_msg_data(&msg), buffer, len);
+            zmq_msg_init_size(&msg, len);
+            memcpy(zmq_msg_data(&msg), buffer, len);
             zmq_msg_send(&msg, responder, 0);
             zmq_msg_close(&msg);
 
             if (progress && vrt_packet.data && unpack)
-            show_progress_stats(
-                now,
-                &last_update,
-                &last_update_samps,
-                &buffer[vrt_packet.offset],
-                num_samps, 0
-            );
+                show_progress_stats(now, &last_update, &last_update_samps, &buffer[vrt_packet.offset], num_samps, 0);
 
-            if (progress and not unpack and state_samps > 0
-                and std::chrono::duration<double>(now - last_stats).count() > QUANTIZE_STATS_INTERVAL) {
+            if (progress and not unpack and state_samps > 0 and
+                std::chrono::duration<double>(now - last_stats).count() > QUANTIZE_STATS_INTERVAL) {
 
                 std::cout << "\t";
                 for (int c = 0; c < 2; c++) {
                     std::cout << (c == 0 ? ". I: " : "  Q: ");
                     std::cout << boost::format("sigma %7.1f, dc %6.1f, states ") % sigma[c] % level_mean[c];
                     for (uint32_t s = 0; s < (1u << bits); s++)
-                        std::cout << boost::format("%s%2.0f") % (s > 0 ? "/" : "")
-                                         % (100.0*state_count[c][s]/state_samps);
+                        std::cout << boost::format("%s%2.0f") % (s > 0 ? "/" : "") %
+                                         (100.0 * state_count[c][s] / state_samps);
                     std::cout << "%";
                 }
                 std::cout << std::endl;
@@ -644,7 +618,6 @@ int main(int argc, char* argv[])
                 state_samps = 0;
                 last_stats  = now;
             }
-
         }
     }
 
@@ -653,5 +626,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

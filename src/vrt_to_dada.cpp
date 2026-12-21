@@ -10,7 +10,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/thread/thread.hpp>
 
-
 #include <chrono>
 #include <csignal>
 #include <fstream>
@@ -48,7 +47,7 @@ namespace po = boost::program_options;
 static bool stop_signal_called = false;
 void sig_int_handler(int)
 {
-    std::cout<<"Stop signal caught\n";
+    std::cout << "Stop signal caught\n";
     stop_signal_called = true;
 }
 
@@ -67,7 +66,7 @@ inline float get_abs_val(std::complex<int8_t> t)
     return std::fabs(t.real());
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string zmq_address, channel_list, sourcename, dadakey_str, start_reception;
@@ -136,9 +135,9 @@ int main(int argc, char* argv[])
         }
     }
 
-    std::complex<float> z(0,-2*(float)M_PI*phase);
-    std::complex<float> a(amplitude,0);
-    std::complex<float> correction = a*exp(z);
+    std::complex<float> z(0, -2 * (float)M_PI * phase);
+    std::complex<float> a(amplitude, 0);
+    std::complex<float> correction = a * exp(z);
 
     context_type vrt_context;
     dt_ext_context_type dt_ext_context;
@@ -146,31 +145,31 @@ int main(int argc, char* argv[])
 
     packet_type vrt_packet;
 
-     if (vm.count("port") > 0) {
+    if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     vrt_packet.channel_filt = 0;
 
-     // detect which channels to use
+    // detect which channels to use
     std::vector<std::string> channel_strings;
     std::vector<size_t> channel_nums;
     boost::split(channel_strings, channel_list, boost::is_any_of("\"',"));
     for (size_t ch = 0; ch < channel_strings.size(); ch++) {
         size_t chan = std::stoi(channel_strings[ch]);
         channel_nums.push_back(std::stoi(channel_strings[ch]));
-        vrt_packet.channel_filt |= 1<<std::stoi(channel_strings[ch]);
+        vrt_packet.channel_filt |= 1 << std::stoi(channel_strings[ch]);
     }
 
     if (zmq_split) {
-        if (channel_nums.size()>1) {
+        if (channel_nums.size() > 1) {
             printf("Multiple channels with --zmq-split is not supported.\n");
             exit(EXIT_FAILURE);
         }
         main_port += channel_nums[0];
-        channel_nums[0] = 0;
+        channel_nums[0]         = 0;
         vrt_packet.channel_filt = 1;
     }
 
@@ -182,20 +181,20 @@ int main(int argc, char* argv[])
 
     dadakey = std::stoul(dadakey_str, nullptr, 16);
 
-    std::complex<float> dadabuffer[VRT_SAMPLES_PER_PACKET*MAX_CHANNELS] __attribute((aligned(32)));
+    std::complex<float> dadabuffer[VRT_SAMPLES_PER_PACKET * MAX_CHANNELS] __attribute((aligned(32)));
 
     // ZMQ
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
 
@@ -205,7 +204,7 @@ int main(int argc, char* argv[])
     auto last_update                     = start_time;
     unsigned long long last_update_samps = 0;
 
-    bool first_frame = true;
+    bool first_frame                           = true;
     uint64_t last_fractional_seconds_timestamp = 0;
 
     // set to true to process data before context
@@ -218,8 +217,8 @@ int main(int argc, char* argv[])
         std::cout << "Press Ctrl + C to stop streaming..." << std::endl;
     }
 
-    while (not stop_signal_called
-           and (num_requested_samples*channel_nums.size() > num_total_samps or num_requested_samples == 0)) {
+    while (not stop_signal_called and
+           (num_requested_samples * channel_nums.size() > num_total_samps or num_requested_samples == 0)) {
 
         int len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -231,15 +230,17 @@ int main(int argc, char* argv[])
         }
 
         uint32_t ch = 0;
-        for(ch = 0; ch<channel_nums.size(); ch++)
-            if (vrt_packet.stream_id & (1 << channel_nums[ch]) )
+        for (ch = 0; ch < channel_nums.size(); ch++)
+            if (vrt_packet.stream_id & (1 << channel_nums[ch]))
                 break;
 
         uint32_t channel = channel_nums[ch];
 
         if (vrt_packet.extended_context) {
             if (not dt_trace_warning_given and dt_ext_context.dt_ext_context_received and not dt_trace) {
-                std::cerr << "WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?" << std::endl;
+                std::cerr
+                    << "WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?"
+                    << std::endl;
                 dt_trace_warning_given = true;
             }
             dt_process(buffer, sizeof(buffer), &vrt_packet, &dt_ext_context);
@@ -254,53 +255,61 @@ int main(int argc, char* argv[])
 
             // Possibly do something with context here
             // DADA
-            dada_header =
-              "HEADER DADA\n"
-              "HDR_VERSION 1.0\n"
-              "HDR_SIZE    4096\n"
-              "FREQ " + std::to_string(vrt_context.rf_freq/1e6) + "\n"
-              "BW " + std::to_string(int(vrt_context.sample_rate/1e6)) + "\n"
-              "TELESCOPE DWL\n"
-              "RECEIVER VRT\n"
-              "INSTRUMENT dspsr\n"
-              "SOURCE " + sourcename + "\n"
-              "NBIT " + "32\n"
-              "NDIM " + "2\n"
-              "NPOL " + std::to_string(channel_nums.size()) + "\n"
-              "RESOLUTION 1\n"
-              "OBS_OFFSET 0\n"
-              "TSAMP " + std::to_string(1e6/vrt_context.sample_rate) + "\n";
+            dada_header = "HEADER DADA\n"
+                          "HDR_VERSION 1.0\n"
+                          "HDR_SIZE    4096\n"
+                          "FREQ " +
+                          std::to_string(vrt_context.rf_freq / 1e6) +
+                          "\n"
+                          "BW " +
+                          std::to_string(int(vrt_context.sample_rate / 1e6)) +
+                          "\n"
+                          "TELESCOPE DWL\n"
+                          "RECEIVER VRT\n"
+                          "INSTRUMENT dspsr\n"
+                          "SOURCE " +
+                          sourcename +
+                          "\n"
+                          "NBIT " +
+                          "32\n"
+                          "NDIM " +
+                          "2\n"
+                          "NPOL " +
+                          std::to_string(channel_nums.size()) +
+                          "\n"
+                          "RESOLUTION 1\n"
+                          "OBS_OFFSET 0\n"
+                          "TSAMP " +
+                          std::to_string(1e6 / vrt_context.sample_rate) + "\n";
 
             if (dt_trace) {
-              boost::format fmt("%02d:%02d:%06.3f");
+                boost::format fmt("%02d:%02d:%06.3f");
 
-              double ra_h = ((12.0/M_PI) * dt_ext_context.ra_current);
-              int ra_hours = static_cast<int>(ra_h);
-              int ra_minutes = static_cast<int>(ra_h * 60) % 60;
-              double ra_seconds = fmod(ra_h * 3600.0, 60.0);
-              fmt % ra_hours % ra_minutes % ra_seconds;
-              dada_header += "RA " + boost::str(fmt) + "\n";
+                double ra_h       = ((12.0 / M_PI) * dt_ext_context.ra_current);
+                int ra_hours      = static_cast<int>(ra_h);
+                int ra_minutes    = static_cast<int>(ra_h * 60) % 60;
+                double ra_seconds = fmod(ra_h * 3600.0, 60.0);
+                fmt % ra_hours % ra_minutes % ra_seconds;
+                dada_header += "RA " + boost::str(fmt) + "\n";
 
-              double dec_deg = ((180.0/M_PI) * dt_ext_context.dec_current);
-              std::string dec_sign = (dec_deg > 0 ? "+" : "-");
-              dec_deg = abs(dec_deg);
-              int dec_degrees = static_cast<int>(dec_deg);
-              int dec_minutes = static_cast<int>(dec_deg * 60.0) % 60;
-              double dec_seconds = fmod(dec_deg * 3600, 60.0);
-              fmt % dec_degrees % dec_minutes % dec_seconds;
-              dada_header += "DEC " + dec_sign + boost::str(fmt) + "\n";
-
-
+                double dec_deg       = ((180.0 / M_PI) * dt_ext_context.dec_current);
+                std::string dec_sign = (dec_deg > 0 ? "+" : "-");
+                dec_deg              = abs(dec_deg);
+                int dec_degrees      = static_cast<int>(dec_deg);
+                int dec_minutes      = static_cast<int>(dec_deg * 60.0) % 60;
+                double dec_seconds   = fmod(dec_deg * 3600, 60.0);
+                fmt % dec_degrees % dec_minutes % dec_seconds;
+                dada_header += "DEC " + dec_sign + boost::str(fmt) + "\n";
             }
 
             // DADA hdu
-            dada_log = multilog_open ("example_dada_writer", 0);
+            dada_log = multilog_open("example_dada_writer", 0);
             multilog_add(dada_log, stderr);
             dada_hdu = dada_hdu_create(dada_log);
             dada_hdu_set_key(dada_hdu, dadakey);
-            if (dada_hdu_connect (dada_hdu) < 0)
+            if (dada_hdu_connect(dada_hdu) < 0)
                 throw std::runtime_error("Could not connect to DADA HDU");
-            if (dada_hdu_lock_write(dada_hdu) < 0 )
+            if (dada_hdu_lock_write(dada_hdu) < 0)
                 throw std::runtime_error("Could not get write lock on DADA HDU");
             // END DADA
         }
@@ -308,7 +317,7 @@ int main(int argc, char* argv[])
         if (start_rx and vrt_packet.data and (dt_ext_context.dt_ext_context_received or not dt_trace)) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (start_at_timestamp) {
@@ -320,22 +329,23 @@ int main(int argc, char* argv[])
                 } else {
                     start_at_timestamp = false;
                     if (not has_waited_for_start_time) {
-                        std::cerr << "Requested start time " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps) << " lies before first received data" << std::endl;
+                        std::cerr << "Requested start time " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps)
+                                  << " lies before first received data" << std::endl;
                         return EXIT_FAILURE;
                     }
                     last_update = now;
-                    start_time = now;
+                    start_time  = now;
                 }
             }
 
             // check if fractional second has wrapped
-            if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                    continue;
+            if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                continue;
             } else {
                 last_update = now;
-                start_time = now;
-                stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+                start_time  = now;
+                stop_time   = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
             }
 
             // Process data here
@@ -343,24 +353,25 @@ int main(int argc, char* argv[])
 
             for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
                 int16_t re;
-                memcpy(&re, (char*)&buffer[vrt_packet.offset+i], 2);
+                memcpy(&re, (char *)&buffer[vrt_packet.offset + i], 2);
                 int16_t img;
-                memcpy(&img, (char*)&buffer[vrt_packet.offset+i]+2, 2);
+                memcpy(&img, (char *)&buffer[vrt_packet.offset + i] + 2, 2);
                 // Convert ci16_le to float
-                std::complex<float>sample(re,img);
+                std::complex<float> sample(re, img);
                 if (channel_nums.size() > 1) {
-                    if (ch==1)
-                        dadabuffer[i*channel_nums.size()+ch] = correction*sample;
+                    if (ch == 1)
+                        dadabuffer[i * channel_nums.size() + ch] = correction * sample;
                     else
-                        dadabuffer[i*channel_nums.size()+ch] = sample;
+                        dadabuffer[i * channel_nums.size() + ch] = sample;
                 } else {
                     dadabuffer[i] = sample;
                 }
             }
 
             // send when all channels have been received
-            if (ch == channel_nums.size()-1) {
-                if (ipcio_write(dada_hdu->data_block, (char*)dadabuffer, channel_nums.size()*vrt_packet.num_rx_samps*sizeof(std::complex<float>)) < 0) {
+            if (ch == channel_nums.size() - 1) {
+                if (ipcio_write(dada_hdu->data_block, (char *)dadabuffer,
+                                channel_nums.size() * vrt_packet.num_rx_samps * sizeof(std::complex<float>)) < 0) {
                     if (stop_signal_called) {
                         break;
                     }
@@ -374,18 +385,16 @@ int main(int argc, char* argv[])
             num_total_samps += vrt_packet.num_rx_samps;
 
             if (start_rx and first_frame) {
-                std::cout << boost::format(
-                                 "  First frame: %u samples, %u full secs, %.09f frac secs")
-                                 % vrt_packet.num_rx_samps
-                                 % vrt_packet.integer_seconds_timestamp
-                                 % ((double)vrt_packet.fractional_seconds_timestamp/1e12)
+                std::cout << boost::format("  First frame: %u samples, %u full secs, %.09f frac secs") %
+                                 vrt_packet.num_rx_samps % vrt_packet.integer_seconds_timestamp %
+                                 ((double)vrt_packet.fractional_seconds_timestamp / 1e12)
                           << std::endl;
                 first_frame = false;
                 // DADA
                 // Put starttime into dada_header
                 std::ostringstream starttime_str;
                 std::time_t starttime_time_t = vrt_packet.integer_seconds_timestamp;
-                std::tm *starttime_tm = std::gmtime(&starttime_time_t);
+                std::tm *starttime_tm        = std::gmtime(&starttime_time_t);
                 starttime_str << std::put_time(starttime_tm, "%Y-%m-%d-%H:%M:%S");
                 dada_header.append("UTC_START " + starttime_str.str() + "\n");
                 dada_header.append("PICOSECONDS " + std::to_string(vrt_packet.fractional_seconds_timestamp) + "\n");
@@ -395,13 +404,13 @@ int main(int argc, char* argv[])
                 dada_header_txt << dada_header;
                 dada_header_txt.close();
                 {
-                   // Write dada header to buffer
-                   uint64_t header_size = ipcbuf_get_bufsz (dada_hdu->header_block);
-                   char * ipc_header = ipcbuf_get_next_write (dada_hdu->header_block);
-                   strncpy(ipc_header, dada_header.c_str(), header_size);
+                    // Write dada header to buffer
+                    uint64_t header_size = ipcbuf_get_bufsz(dada_hdu->header_block);
+                    char *ipc_header     = ipcbuf_get_next_write(dada_hdu->header_block);
+                    strncpy(ipc_header, dada_header.c_str(), header_size);
 
-                   if (ipcbuf_mark_filled (dada_hdu->header_block, 4096) < 0)
-                       throw std::runtime_error("Could not mark filled Header Block");
+                    if (ipcbuf_mark_filled(dada_hdu->header_block, 4096) < 0)
+                        throw std::runtime_error("Could not mark filled Header Block");
                 }
             }
         }
@@ -411,30 +420,29 @@ int main(int argc, char* argv[])
                 last_update_samps += vrt_packet.num_rx_samps;
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (int i=0; i<vrt_packet.num_rx_samps; i++ ) {
-                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset+i]);
+                for (int i = 0; i < vrt_packet.num_rx_samps; i++) {
+                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset + i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/vrt_packet.num_rx_samps;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/vrt_packet.num_rx_samps) << "% I clip, ";
+                sum_i = sum_i / vrt_packet.num_rx_samps;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / vrt_packet.num_rx_samps) << "% I clip, ";
                 std::cout << std::endl;
             }
         }
@@ -442,16 +450,16 @@ int main(int argc, char* argv[])
 
     // DADA
     // unlock write access from the HDU, performs implicit EOD
-    if (dada_hdu_unlock_write (dada_hdu) < 0)
+    if (dada_hdu_unlock_write(dada_hdu) < 0)
         throw std::runtime_error("dada_hdu_unlock_write failed");
 
     // disconnect from HDU
-    if (dada_hdu_disconnect (dada_hdu) < 0)
+    if (dada_hdu_disconnect(dada_hdu) < 0)
         throw std::runtime_error("could not unlock write on DADA hdu");
 
     zmq_close(subscriber);
     zmq_ctx_destroy(context);
-    std::cout<<"vrt_to_dada cleaned up properly after SIGINT\n";
+    std::cout << "vrt_to_dada cleaned up properly after SIGINT\n";
 
     return 0;
 }

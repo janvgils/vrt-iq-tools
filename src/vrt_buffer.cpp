@@ -27,8 +27,7 @@ struct TimestampedMessage {
     int len;  // actual received length in bytes
 };
 
-
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string file, type, zmq_address;
@@ -60,9 +59,7 @@ int main(int argc, char* argv[])
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("VRT-buffer. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application replays a VRT stream with a delay.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application replays a VRT stream with a delay.\n" << std::endl;
         return ~0;
     }
 
@@ -71,11 +68,11 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (vm.count("pub-port") == 0) {
-        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*pub_instance;
+        pub_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * pub_instance;
     }
 
     std::deque<TimestampedMessage> delay_buffer;
@@ -83,18 +80,18 @@ int main(int argc, char* argv[])
     void *context = zmq_ctx_new();
 
     void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    int rc           = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     void *publisher = zmq_socket(context, ZMQ_PUB);
-    rc = zmq_setsockopt(publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
+    rc              = zmq_setsockopt(publisher, ZMQ_SNDHWM, &hwm, sizeof hwm);
     assert(rc == 0);
     connect_string = "tcp://*:" + std::to_string(pub_port);
-    rc = zmq_bind(publisher, connect_string.c_str());
+    rc             = zmq_bind(publisher, connect_string.c_str());
     assert(rc == 0);
 
     context_type vrt_context;
@@ -103,11 +100,11 @@ int main(int argc, char* argv[])
 
     vrt_packet.channel_filt = 1;
 
-    bool start_rx = false;
+    bool start_rx    = false;
     bool first_frame = true;
 
     // Track time and samps between updating the BW summary
-    auto last_update = std::chrono::steady_clock::now();
+    auto last_update           = std::chrono::steady_clock::now();
     uint64_t last_update_samps = 0;
 
     std::signal(SIGINT, &sig_int_handler);
@@ -118,12 +115,15 @@ int main(int argc, char* argv[])
     while (not stop_signal_called) {
         while (true) {
             delay_buffer.emplace_back();
-            TimestampedMessage& msg = delay_buffer.back();
-            int len = zmq_recv(subscriber, msg.data, sizeof(msg.data), ZMQ_NOBLOCK);
-            if (len < 0) { delay_buffer.pop_back(); break; }
+            TimestampedMessage &msg = delay_buffer.back();
+            int len                 = zmq_recv(subscriber, msg.data, sizeof(msg.data), ZMQ_NOBLOCK);
+            if (len < 0) {
+                delay_buffer.pop_back();
+                break;
+            }
 
             msg.timestamp = std::chrono::steady_clock::now();
-            msg.len = len;
+            msg.len       = len;
 
             if (not start_rx) {
                 if (not vrt_process(msg.data, len, &vrt_context, &vrt_packet)) {
@@ -143,29 +143,26 @@ int main(int argc, char* argv[])
                     continue;
                 }
                 if (vrt_packet.data) {
-                    show_progress_stats(
-                        msg.timestamp,
-                        &last_update,
-                        &last_update_samps,
-                        &msg.data[vrt_packet.offset],
-                        vrt_packet.num_rx_samps, 0
-                    );
+                    show_progress_stats(msg.timestamp, &last_update, &last_update_samps, &msg.data[vrt_packet.offset],
+                                        vrt_packet.num_rx_samps, 0);
                 }
             }
-
         }
 
         const auto now = std::chrono::steady_clock::now();
         while (!delay_buffer.empty()) {
-            auto& front = delay_buffer.front();
-            if (now - front.timestamp < delay_duration) break;  // rest are newer
+            auto &front = delay_buffer.front();
+            if (now - front.timestamp < delay_duration)
+                break;  // rest are newer
 
             if (first_frame) {
                 vrt_context.last_data_counter = 0;
                 vrt_process(front.data, front.len, &vrt_context, &vrt_packet);
                 if (vrt_packet.data) {
-                    printf("# Start forwarding at %llu full secs, %.09f frac secs\n", vrt_packet.integer_seconds_timestamp, (double)vrt_packet.fractional_seconds_timestamp/1e12);
-                    first_frame = false;
+                    printf("# Start forwarding at %llu full secs, %.09f frac secs\n",
+                           vrt_packet.integer_seconds_timestamp,
+                           (double)vrt_packet.fractional_seconds_timestamp / 1e12);
+                    first_frame                   = false;
                     vrt_context.last_data_counter = 0;
                 }
             }

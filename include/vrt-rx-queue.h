@@ -38,7 +38,7 @@
 #include "vrt-tools.h"
 
 struct vrt_rx_block {
-    std::vector<int16_t> data; // interleaved I/Q
+    std::vector<int16_t> data;  // interleaved I/Q
     uint64_t first_sample = 0;
 };
 
@@ -68,7 +68,8 @@ struct vrt_rx_queue {
 };
 
 /* Time of the sample that lies `samples` before t. */
-inline struct vrt_time_ps vrt_time_before_samples(struct vrt_time_ps t, uint64_t samples, double rate) {
+inline struct vrt_time_ps vrt_time_before_samples(struct vrt_time_ps t, uint64_t samples, double rate)
+{
     uint64_t back_ps = (uint64_t)std::llround((double)samples * (double)VRT_PS_PER_SECOND / rate);
 
     t.seconds -= (int64_t)(back_ps / VRT_PS_PER_SECOND);
@@ -90,7 +91,8 @@ inline struct vrt_time_ps vrt_time_before_samples(struct vrt_time_ps t, uint64_t
  *
  * On Linux the threads that the caller starts afterwards inherit it. On macOS
  * they do not: see vrt_set_realtime_priority_started_threads(). */
-inline int vrt_set_realtime_priority(int priority) {
+inline int vrt_set_realtime_priority(int priority)
+{
     int policy_now = SCHED_OTHER;
     struct sched_param param;
     param.sched_priority = 0;
@@ -98,8 +100,7 @@ inline int vrt_set_realtime_priority(int priority) {
 
     if (policy_now != SCHED_RR and policy_now != SCHED_FIFO)
         priority = std::max(priority, param.sched_priority + 1);
-    priority = std::max(sched_get_priority_min(SCHED_RR),
-                        std::min(sched_get_priority_max(SCHED_RR), priority));
+    priority = std::max(sched_get_priority_min(SCHED_RR), std::min(sched_get_priority_max(SCHED_RR), priority));
 
     param.sched_priority = priority;
     if (pthread_setschedparam(pthread_self(), SCHED_RR, &param) == 0)
@@ -108,8 +109,8 @@ inline int vrt_set_realtime_priority(int priority) {
 #ifdef RLIMIT_RTPRIO
     // Not permitted at this priority: try the highest one the limit allows.
     struct rlimit limit;
-    if (getrlimit(RLIMIT_RTPRIO, &limit) == 0 and limit.rlim_cur != RLIM_INFINITY
-        and limit.rlim_cur > 0 and limit.rlim_cur < (rlim_t)priority) {
+    if (getrlimit(RLIMIT_RTPRIO, &limit) == 0 and limit.rlim_cur != RLIM_INFINITY and limit.rlim_cur > 0 and
+        limit.rlim_cur < (rlim_t)priority) {
         param.sched_priority = (int)limit.rlim_cur;
         if (pthread_setschedparam(pthread_self(), SCHED_RR, &param) == 0)
             return param.sched_priority;
@@ -127,7 +128,8 @@ inline int vrt_set_realtime_priority(int priority) {
  * the thread that starts it, so the driver's USB threads would stay at normal
  * priority. All threads of the process are raised, as they would be on Linux
  * if they had been started after vrt_set_realtime_priority(). */
-inline void vrt_set_realtime_priority_started_threads(int priority) {
+inline void vrt_set_realtime_priority_started_threads(int priority)
+{
 #ifdef __APPLE__
     thread_act_array_t threads;
     mach_msg_type_number_t count = 0;
@@ -137,8 +139,7 @@ inline void vrt_set_realtime_priority_started_threads(int priority) {
     for (mach_msg_type_number_t i = 0; i < count; i++) {
         // fixed priority (round robin) instead of timesharing
         thread_extended_policy_data_t extended = {0};
-        thread_policy_set(threads[i], THREAD_EXTENDED_POLICY, (thread_policy_t)&extended,
-                          THREAD_EXTENDED_POLICY_COUNT);
+        thread_policy_set(threads[i], THREAD_EXTENDED_POLICY, (thread_policy_t)&extended, THREAD_EXTENDED_POLICY_COUNT);
         // relative to the default priority of a thread, 31
         thread_precedence_policy_data_t precedence = {priority - 31};
         thread_policy_set(threads[i], THREAD_PRECEDENCE_POLICY, (thread_policy_t)&precedence,
@@ -156,12 +157,13 @@ inline void vrt_set_realtime_priority_started_threads(int priority) {
  * arrival is the wall clock at the moment the callback was entered, count the
  * number of complex samples, and dropped_samples the number of samples the
  * driver reports as lost ahead of this block. */
-inline void vrt_rx_push(vrt_rx_queue* rx, const struct vrt_time_ps& arrival, const int16_t* samples,
-                        uint64_t count, uint64_t dropped_samples) {
+inline void vrt_rx_push(vrt_rx_queue *rx, const struct vrt_time_ps &arrival, const int16_t *samples, uint64_t count,
+                        uint64_t dropped_samples)
+{
     if (not rx->enabled.load() or samples == nullptr or count == 0)
         return;
 
-    uint64_t skip = 0;
+    uint64_t skip                        = 0;
     struct vrt_time_ps time_first_sample = {0, 0};
 
     if (not rx->started) {
@@ -171,12 +173,11 @@ inline void vrt_rx_push(vrt_rx_queue* rx, const struct vrt_time_ps& arrival, con
 
         if (rx->int_second) {
             // Start at the sample that falls on the next integer second.
-            const struct vrt_time_ps boundary = {
-                time_first_sample.seconds + (time_first_sample.frac_ps > 0 ? 1 : 0), 0};
-            skip = (uint64_t)std::llround(
-                (double)vrt_time_diff_ps(boundary, time_first_sample) * 1e-12 * rx->rate);
+            const struct vrt_time_ps boundary = {time_first_sample.seconds + (time_first_sample.frac_ps > 0 ? 1 : 0),
+                                                 0};
+            skip = (uint64_t)std::llround((double)vrt_time_diff_ps(boundary, time_first_sample) * 1e-12 * rx->rate);
             if (skip >= count)
-                return; // the second does not start in this block
+                return;  // the second does not start in this block
             time_first_sample = boundary;
         }
     } else if (dropped_samples > 0) {
@@ -186,7 +187,7 @@ inline void vrt_rx_push(vrt_rx_queue* rx, const struct vrt_time_ps& arrival, con
     }
 
     const uint64_t num_samps = count - skip;
-    const int16_t* first     = samples + 2 * skip;
+    const int16_t *first     = samples + 2 * skip;
     bool queued              = false;
 
     {
@@ -219,8 +220,9 @@ inline void vrt_rx_push(vrt_rx_queue* rx, const struct vrt_time_ps& arrival, con
 
 /* Take the next block off the queue, waiting up to timeout for one. Also
  * gives the time of sample 0 of the stream. Returns false if there is none. */
-inline bool vrt_rx_pop(vrt_rx_queue* rx, vrt_rx_block* block, struct vrt_time_ps* time_first_sample,
-                       std::chrono::milliseconds timeout) {
+inline bool vrt_rx_pop(vrt_rx_queue *rx, vrt_rx_block *block, struct vrt_time_ps *time_first_sample,
+                       std::chrono::milliseconds timeout)
+{
     std::unique_lock<std::mutex> lock(rx->mutex);
     rx->cv.wait_for(lock, timeout, [rx] { return not rx->queue.empty(); });
     if (rx->queue.empty())
@@ -233,7 +235,8 @@ inline bool vrt_rx_pop(vrt_rx_queue* rx, vrt_rx_block* block, struct vrt_time_ps
 }
 
 /* Hand a block's buffer back for reuse. */
-inline void vrt_rx_recycle(vrt_rx_queue* rx, vrt_rx_block* block) {
+inline void vrt_rx_recycle(vrt_rx_queue *rx, vrt_rx_block *block)
+{
     std::lock_guard<std::mutex> lock(rx->mutex);
     rx->pool.push_back(std::move(block->data));
 }
@@ -245,19 +248,23 @@ inline void vrt_rx_recycle(vrt_rx_queue* rx, vrt_rx_block* block) {
  * skip a packet count and consumers see a lost frame. */
 struct vrt_rx_packetizer {
     size_t samps_per_packet;
-    std::vector<int16_t> body; // interleaved I/Q of the packet being handed out
+    std::vector<int16_t> body;         // interleaved I/Q of the packet being handed out
 
-    size_t fill                  = 0; // complex samples collected for the next packet
-    uint64_t packet_first_sample = 0; // timeline index of the first of them
-    uint64_t expected_sample     = 0; // timeline index that continues the stream
-    uint64_t dropped_partial     = 0; // samples of packets cut short by a gap
+    size_t fill                  = 0;  // complex samples collected for the next packet
+    uint64_t packet_first_sample = 0;  // timeline index of the first of them
+    uint64_t expected_sample     = 0;  // timeline index that continues the stream
+    uint64_t dropped_partial     = 0;  // samples of packets cut short by a gap
     bool gap_pending             = false;
 
-    explicit vrt_rx_packetizer(size_t samps) : samps_per_packet(samps), body(2 * samps) {}
+    explicit vrt_rx_packetizer(size_t samps)
+        : samps_per_packet(samps)
+        , body(2 * samps)
+    {}
 
     /* Calls on_packet(first_sample, after_gap) for every packet that the block
      * completes; body holds the packet's samples during the call. */
-    template <typename F> void feed(const vrt_rx_block& block, F&& on_packet) {
+    template <typename F> void feed(const vrt_rx_block &block, F &&on_packet)
+    {
         const size_t block_samps = block.data.size() / 2;
 
         if (block.first_sample != expected_sample) {
@@ -280,7 +287,7 @@ struct vrt_rx_packetizer {
             if (fill < samps_per_packet)
                 break;
 
-            fill = 0;
+            fill                 = 0;
             const bool after_gap = gap_pending;
             gap_pending          = false;
             on_packet(packet_first_sample, after_gap);
@@ -292,7 +299,8 @@ struct vrt_rx_packetizer {
 
 /* Print one line of progress, in the format of usrp_to_vrt: the measured
  * sample rate, and the peak level and clipping of one packet of samples. */
-inline void vrt_rx_print_progress(double rate, unsigned channel, const int16_t* iq, size_t num_samps) {
+inline void vrt_rx_print_progress(double rate, unsigned channel, const int16_t *iq, size_t num_samps)
+{
     const double datatype_max = 32767.;
 
     double max_iq    = 0;
@@ -301,7 +309,7 @@ inline void vrt_rx_print_progress(double rate, unsigned channel, const int16_t* 
     for (size_t i = 0; i < num_samps; i++) {
         const double sample_i = std::fabs((double)iq[2 * i]);
         const double sample_q = std::fabs((double)iq[2 * i + 1]);
-        max_iq = std::fmax(max_iq, std::fmax(sample_i, sample_q));
+        max_iq                = std::fmax(max_iq, std::fmax(sample_i, sample_q));
         if (sample_i > datatype_max * 0.99 || sample_q > datatype_max * 0.99)
             clip_iq++;
     }

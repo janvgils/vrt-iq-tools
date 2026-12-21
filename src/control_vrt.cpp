@@ -42,7 +42,7 @@ void sig_int_handler(int)
     stop_signal_called = true;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -84,9 +84,7 @@ int main(int argc, char* argv[])
     // print the help message
     if (vm.count("help")) {
         std::cout << boost::format("Control SDR through VRT. %s") % desc << std::endl;
-        std::cout << std::endl
-                  << "This application writes commands to a VRT stream.\n"
-                  << std::endl;
+        std::cout << std::endl << "This application writes commands to a VRT stream.\n" << std::endl;
         return ~0;
     }
 
@@ -100,11 +98,11 @@ int main(int argc, char* argv[])
     init_context(&vrt_context);
 
     // ZMQ
-    void *context = zmq_ctx_new();
+    void *context    = zmq_ctx_new();
     void *subscriber = zmq_socket(context, ZMQ_PUB);
     // int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(port);
-    int rc = zmq_connect(subscriber, connect_string.c_str());
+    int rc                     = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     // zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
@@ -121,55 +119,54 @@ int main(int argc, char* argv[])
     /* VRT Configure */
     vrt_init_context_packet(&pc);
 
-    pc.fields.stream_id = 1<<channel;
+    pc.fields.stream_id = 1 << channel;
 
-    const struct vrt_time_ps time_now = vrt_time_now();
-    pc.fields.integer_seconds_timestamp = time_now.seconds;
+    const struct vrt_time_ps time_now      = vrt_time_now();
+    pc.fields.integer_seconds_timestamp    = time_now.seconds;
     pc.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
-    pc.if_context.has.bandwidth   = false;
-    pc.if_context.has.sample_rate = false;
-    pc.if_context.has.reference_point_identifier = true;
-    pc.if_context.has.if_reference_frequency = false;
-    pc.if_context.has.rf_reference_frequency = false;
-    pc.if_context.has.if_band_offset = false;
-    pc.if_context.has.reference_level = false;
-    pc.if_context.has.gain = false;
-    pc.if_context.has.timestamp_adjustment = false;
-    pc.if_context.has.timestamp_calibration_time = false;
-    pc.if_context.has.state_and_event_indicators = true;
-    pc.if_context.has.data_packet_payload_format = true;
-    pc.if_context.state_and_event_indicators.has.reference_lock = false;
+    pc.if_context.has.bandwidth                                  = false;
+    pc.if_context.has.sample_rate                                = false;
+    pc.if_context.has.reference_point_identifier                 = true;
+    pc.if_context.has.if_reference_frequency                     = false;
+    pc.if_context.has.rf_reference_frequency                     = false;
+    pc.if_context.has.if_band_offset                             = false;
+    pc.if_context.has.reference_level                            = false;
+    pc.if_context.has.gain                                       = false;
+    pc.if_context.has.timestamp_adjustment                       = false;
+    pc.if_context.has.timestamp_calibration_time                 = false;
+    pc.if_context.has.state_and_event_indicators                 = true;
+    pc.if_context.has.data_packet_payload_format                 = true;
+    pc.if_context.state_and_event_indicators.has.reference_lock  = false;
     pc.if_context.state_and_event_indicators.has.calibrated_time = false;
 
-    if (vm.count("gain")>0) {
-        pc.if_context.has.gain = true;
+    if (vm.count("gain") > 0) {
+        pc.if_context.has.gain    = true;
         pc.if_context.gain.stage1 = gain;
         pc.if_context.gain.stage2 = 0;
     }
 
-    if (vm.count("freq")>0) {
+    if (vm.count("freq") > 0) {
         pc.if_context.has.rf_reference_frequency = true;
-        pc.if_context.rf_reference_frequency = freq;
+        pc.if_context.rf_reference_frequency     = freq;
     }
 
-   if (vm.count("lo-offset")>0) {
+    if (vm.count("lo-offset") > 0) {
         pc.if_context.has.if_band_offset = true;
-        pc.if_context.if_band_offset = lo_offset;
+        pc.if_context.if_band_offset     = lo_offset;
     }
 
     pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-    int32_t rv = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
+    int32_t rv             = vrt_write_packet(&pc, buffer, VRT_DATA_PACKET_SIZE, true);
     if (rv < 0) {
         fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
     }
 
     // ZMQ
-    zmq_send (subscriber, buffer, rv*4, 0);
+    zmq_send(subscriber, buffer, rv * 4, 0);
 
     zmq_close(subscriber);
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

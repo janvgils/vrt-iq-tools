@@ -74,16 +74,16 @@ std::string generate_nonexisting_base_filename_suffix(std::string base_filename)
     }
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
     std::string file, auto_file, zmq_address, station, start_reception;
-    uint16_t    instance, main_port, port, thread_id;
-    uint32_t    channel, bits_option, frame_bytes_option;
-    int         hwm;
-    size_t      num_requested_samples;
-    double      total_time, max_fill, jitter;
+    uint16_t instance, main_port, port, thread_id;
+    uint32_t channel, bits_option, frame_bytes_option;
+    int hwm;
+    size_t num_requested_samples;
+    double total_time, max_fill, jitter;
 
     // setup the program options
     po::options_description desc("Allowed options");
@@ -163,10 +163,9 @@ int main(int argc, char* argv[])
     bool frame_bytes_given      = not vm["frame-bytes"].defaulted();
 
     uint16_t station_id;
-    bool     station_is_ascii;
+    bool station_is_ascii;
     if (not vdif_parse_station_id(station, &station_id, &station_is_ascii)) {
-        std::cerr << "Station ID \"" << station
-                  << "\" is neither a 16-bit number nor two characters." << std::endl;
+        std::cerr << "Station ID \"" << station << "\" is neither a 16-bit number nor two characters." << std::endl;
         return ~0;
     }
 
@@ -193,16 +192,15 @@ int main(int argc, char* argv[])
             std::cerr << "Failed to parse --start-time: " << start_reception << std::endl;
             return ~0;
         }
-        std::cout << "UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps)
-                  << std::endl;
+        std::cout << "UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps) << std::endl;
         /* VDIF frames start on a second boundary, so the fraction only selects
          * which second is waited for. */
         start_second_requested = utc_time.seconds;
     }
 
-    context_type              vrt_context;
-    dt_ext_context_type       dt_ext_context;
-    tracker_ext_context_type  tracker_ext_context;
+    context_type vrt_context;
+    dt_ext_context_type dt_ext_context;
+    tracker_ext_context_type tracker_ext_context;
     init_context(&vrt_context);
 
     packet_type vrt_packet;
@@ -218,9 +216,9 @@ int main(int argc, char* argv[])
     vrt_packet.channel_filt = 1 << channel;
 
     // ZMQ
-    void* context    = zmq_ctx_new();
-    void* subscriber = zmq_socket(context, ZMQ_SUB);
-    int   rc         = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
     rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
@@ -249,33 +247,33 @@ int main(int argc, char* argv[])
     uint32_t frames_per_second = 0;
 
     struct vdif_header header;
-    uint8_t            reference_epoch = 0;
-    int64_t            epoch_start     = 0;
+    uint8_t reference_epoch = 0;
+    int64_t epoch_start     = 0;
 
     // Frame under construction
     std::vector<uint32_t> frame;
-    uint64_t              frame_fill    = 0;
-    bool                  frame_invalid = false;
+    uint64_t frame_fill = 0;
+    bool frame_invalid  = false;
 
     // Position of the next sample to be written, in samples since 1970
-    bool     started    = false;
-    bool     have_start = false;
-    uint64_t abs_pos    = 0;
-    uint64_t start_abs  = 0;
+    bool started       = false;
+    bool have_start    = false;
+    uint64_t abs_pos   = 0;
+    uint64_t start_abs = 0;
 
     // Rounding of the first timestamp onto the sample grid, in seconds
     double start_residual = 0;
 
     // Counters for the summary
-    uint64_t frames_written    = 0;
-    uint64_t frames_invalid    = 0;
-    uint64_t num_total_samps   = 0;
-    uint64_t fill_samps        = 0;
-    uint64_t late_packets      = 0;
-    uint64_t lost_vrt_frames   = 0;
-    uint64_t resyncs           = 0;
-    uint64_t jitter_packets    = 0;
-    uint64_t context_changes   = 0;
+    uint64_t frames_written  = 0;
+    uint64_t frames_invalid  = 0;
+    uint64_t num_total_samps = 0;
+    uint64_t fill_samps      = 0;
+    uint64_t late_packets    = 0;
+    uint64_t lost_vrt_frames = 0;
+    uint64_t resyncs         = 0;
+    uint64_t jitter_packets  = 0;
+    uint64_t context_changes = 0;
 
     // Timestamp error that is taken as jitter rather than as missing data
     uint64_t jitter_samples = 0;
@@ -286,16 +284,16 @@ int main(int argc, char* argv[])
     uint64_t byte_hist_total[256] = {0};
 
     // Level statistics of a 16 bit stream, index 0 is the real component
-    double   sample_peak[2]  = {0, 0};
-    double   sample_sumsq[2] = {0, 0};
-    uint64_t sample_count    = 0;
+    double sample_peak[2]  = {0, 0};
+    double sample_sumsq[2] = {0, 0};
+    uint64_t sample_count  = 0;
 
     // Context values at the start of the recording, to detect changes
-    int64_t  start_rf_freq   = 0;
-    int32_t  start_gain      = 0;
+    int64_t start_rf_freq    = 0;
+    int32_t start_gain       = 0;
     uint32_t start_bandwidth = 0;
 
-    auto last_stats        = start_time;
+    auto last_stats            = start_time;
     uint64_t last_stats_frames = 0;
 
     // set to true to process data before context
@@ -308,7 +306,7 @@ int main(int argc, char* argv[])
 
     /* Expand the byte histogram into per-component state counts. One byte holds
      * an even number of components, alternating between real and imaginary. */
-    auto expand_hist = [&](const uint64_t* hist, uint64_t counts[2][4]) {
+    auto expand_hist = [&](const uint64_t *hist, uint64_t counts[2][4]) {
         const unsigned fields = 8 / bits;
         const uint32_t mask   = (1u << bits) - 1;
         memset(counts, 0, 2 * 4 * sizeof(uint64_t));
@@ -332,8 +330,8 @@ int main(int argc, char* argv[])
         vdif_set_time(&header, (uint32_t)((int64_t)second - epoch_start), frame_n, frame_invalid);
 
         if (not null) {
-            datafile.write((const char*)header.word, VDIF_HEADER_BYTES);
-            datafile.write((const char*)frame.data(), payload_bytes);
+            datafile.write((const char *)header.word, VDIF_HEADER_BYTES);
+            datafile.write((const char *)frame.data(), payload_bytes);
         }
 
         frames_written++;
@@ -347,7 +345,7 @@ int main(int argc, char* argv[])
 
     /* Add n samples to the stream, taken from sample src_sample of payload, or
      * zeros with the invalid flag set when payload is NULL. */
-    auto append_samples = [&](const uint32_t* payload, uint64_t src_sample, uint64_t n) {
+    auto append_samples = [&](const uint32_t *payload, uint64_t src_sample, uint64_t n) {
         while (n > 0) {
             const uint64_t take = std::min((uint64_t)samples_per_frame - frame_fill, n);
 
@@ -361,8 +359,8 @@ int main(int argc, char* argv[])
                 for (uint64_t i = 0; i < take; i++)
                     frame[frame_fill + i] = payload[src_sample + i] ^ 0x80008000u;
             } else {
-                vdif_copy_bits(frame.data(), frame_fill * bits_per_sample, payload,
-                               src_sample * bits_per_sample, take * bits_per_sample);
+                vdif_copy_bits(frame.data(), frame_fill * bits_per_sample, payload, src_sample * bits_per_sample,
+                               take * bits_per_sample);
             }
 
             frame_fill += take;
@@ -391,191 +389,154 @@ int main(int argc, char* argv[])
 
         const uint64_t start_second = start_abs / sample_rate;
 
-        std::string json = str(boost::format("{\n"
-            "    \"vdif\": {\n"
-            "        \"recorder\": \"vrt_to_vdif\",\n"
-            "        \"git_commit\": \"%s\",\n"
-            "        \"version\": %u,\n"
-            "        \"edv\": 0,\n"
-            "        \"header_bytes\": %u,\n"
-            "        \"frame_bytes\": %u,\n"
-            "        \"payload_bytes\": %u,\n"
-            "        \"samples_per_frame\": %u,\n"
-            "        \"frames_per_second\": %u,\n"
-            "        \"sample_rate\": %u,\n"
-            "        \"complex\": true,\n"
-            "        \"bits_per_component\": %u,\n"
-            "        \"bits_per_sample\": %u,\n"
-            "        \"log2_channels\": 0,\n"
-            "        \"thread_id\": %u,\n"
-            "        \"station_id\": %u,\n")
-            % GIT_COMMIT
-            % VDIF_VERSION
-            % VDIF_HEADER_BYTES
-            % (payload_bytes + VDIF_HEADER_BYTES)
-            % payload_bytes
-            % samples_per_frame
-            % frames_per_second
-            % sample_rate
-            % bits
-            % bits_per_sample
-            % thread_id
-            % station_id);
+        std::string json =
+            str(boost::format("{\n"
+                              "    \"vdif\": {\n"
+                              "        \"recorder\": \"vrt_to_vdif\",\n"
+                              "        \"git_commit\": \"%s\",\n"
+                              "        \"version\": %u,\n"
+                              "        \"edv\": 0,\n"
+                              "        \"header_bytes\": %u,\n"
+                              "        \"frame_bytes\": %u,\n"
+                              "        \"payload_bytes\": %u,\n"
+                              "        \"samples_per_frame\": %u,\n"
+                              "        \"frames_per_second\": %u,\n"
+                              "        \"sample_rate\": %u,\n"
+                              "        \"complex\": true,\n"
+                              "        \"bits_per_component\": %u,\n"
+                              "        \"bits_per_sample\": %u,\n"
+                              "        \"log2_channels\": 0,\n"
+                              "        \"thread_id\": %u,\n"
+                              "        \"station_id\": %u,\n") %
+                GIT_COMMIT % VDIF_VERSION % VDIF_HEADER_BYTES % (payload_bytes + VDIF_HEADER_BYTES) % payload_bytes %
+                samples_per_frame % frames_per_second % sample_rate % bits % bits_per_sample % thread_id % station_id);
 
         if (station_is_ascii)
-            json += str(boost::format("        \"station_id_ascii\": \"%c%c\",\n")
-                        % (char)(station_id >> 8) % (char)(station_id & 0xFF));
+            json += str(boost::format("        \"station_id_ascii\": \"%c%c\",\n") % (char)(station_id >> 8) %
+                        (char)(station_id & 0xFF));
 
-        json += str(boost::format(
-            "        \"reference_epoch\": %u,\n"
-            "        \"reference_epoch_datetime\": \"%s\",\n"
-            "        \"start_seconds_from_epoch\": %lld,\n"
-            "        \"start_datetime\": \"%s\",\n"
-            "        \"start_frame\": %u,\n"
-            "        \"start_residual_seconds\": %.6e,\n"
-            "        \"data_file\": \"%s\"\n"
-            "    },\n")
-            % (unsigned)reference_epoch
-            % (boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(epoch_start)))
-            % (long long int)((int64_t)start_second - epoch_start)
-            % (boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(start_second)))
-            % (uint32_t)((start_abs % sample_rate) / samples_per_frame)
-            % start_residual
-            % data_filename);
+        json += str(boost::format("        \"reference_epoch\": %u,\n"
+                                  "        \"reference_epoch_datetime\": \"%s\",\n"
+                                  "        \"start_seconds_from_epoch\": %lld,\n"
+                                  "        \"start_datetime\": \"%s\",\n"
+                                  "        \"start_frame\": %u,\n"
+                                  "        \"start_residual_seconds\": %.6e,\n"
+                                  "        \"data_file\": \"%s\"\n"
+                                  "    },\n") %
+                    (unsigned)reference_epoch %
+                    (boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(epoch_start))) %
+                    (long long int)((int64_t)start_second - epoch_start) %
+                    (boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(start_second))) %
+                    (uint32_t)((start_abs % sample_rate) / samples_per_frame) % start_residual % data_filename);
 
         json += str(boost::format("    \"vrt\": {\n"
-            "        \"sample_rate\": %u,\n"
-            "        \"frequency\": %.0f,\n"
-            "        \"frac_frequency\": %.6e,\n"
-            "        \"bandwidth\": %u,\n"
-            "        \"rx_gain\": %i,\n"
-            "        \"reference\": \"%s\",\n"
-            "        \"time_source\": \"%s\",\n"
-            "        \"time_adjust\": %.9f,\n"
-            "        \"cal_time\": %u,\n"
-            "        \"stream_id\": %u,\n"
-            "        \"channel\": %u\n"
-            "    }")
-            % vrt_context.sample_rate
-            % (double)vrt_context.rf_freq
-            % vrt_context.rf_frac_freq
-            % vrt_context.bandwidth
-            % vrt_context.gain
-            % (vrt_context.reflock ? "external" : "internal")
-            % (vrt_context.time_cal ? "pps" : "internal")
-            % ((double)vrt_context.timestamp_adjustment / 1e12)
-            % vrt_context.timestamp_calibration_time
-            % vrt_context.stream_id
-            % channel);
+                                  "        \"sample_rate\": %u,\n"
+                                  "        \"frequency\": %.0f,\n"
+                                  "        \"frac_frequency\": %.6e,\n"
+                                  "        \"bandwidth\": %u,\n"
+                                  "        \"rx_gain\": %i,\n"
+                                  "        \"reference\": \"%s\",\n"
+                                  "        \"time_source\": \"%s\",\n"
+                                  "        \"time_adjust\": %.9f,\n"
+                                  "        \"cal_time\": %u,\n"
+                                  "        \"stream_id\": %u,\n"
+                                  "        \"channel\": %u\n"
+                                  "    }") %
+                    vrt_context.sample_rate % (double)vrt_context.rf_freq % vrt_context.rf_frac_freq %
+                    vrt_context.bandwidth % vrt_context.gain % (vrt_context.reflock ? "external" : "internal") %
+                    (vrt_context.time_cal ? "pps" : "internal") % ((double)vrt_context.timestamp_adjustment / 1e12) %
+                    vrt_context.timestamp_calibration_time % vrt_context.stream_id % channel);
 
         if (dt_trace and dt_ext_context.dt_ext_context_received) {
-            char const* trackerStrings[] = {"idle",       "azel",       "j2000tracker", "moontracker",
+            char const *trackerStrings[] = {"idle",       "azel",       "j2000tracker", "moontracker",
                                             "suntracker", "sattracker", "manual"};
-            const uint32_t tracker = (dt_ext_context.active_tracker <
-                                      sizeof(trackerStrings) / sizeof(trackerStrings[0]))
-                                         ? dt_ext_context.active_tracker
-                                         : 0;
-            json += str(boost::format(",\n    \"dt\": {\n"
-                "        \"datetime\": \"%s\",\n"
-                "        \"pointing:active_tracker\": \"%s\",\n"
-                "        \"pointing:tracking_enabled\": %s,\n"
-                "        \"pointing:refraction\": %s,\n"
-                "        \"pointing:dt_model\": %s,\n"
-                "        \"pointing:refraction_j2000\": %s,\n"
-                "        \"pointing:dt_model_j2000\": %s,\n"
-                "        \"pointing:current:az_deg\": %.3f,\n"
-                "        \"pointing:current:el_deg\": %.3f,\n"
-                "        \"pointing:error:az_deg\": %.3f,\n"
-                "        \"pointing:error:el_deg\": %.3f,\n"
-                "        \"pointing:offset:az_deg\": %.3f,\n"
-                "        \"pointing:offset:el_deg\": %.3f,\n"
-                "        \"pointing:setpoint:ra_h\": %.3f,\n"
-                "        \"pointing:setpoint:dec_deg\": %.3f,\n"
-                "        \"pointing:current:ra_h\": %.3f,\n"
-                "        \"pointing:current:dec_deg\": %.3f,\n"
-                "        \"focusbox_position_mm\": %.0f\n"
-                "    }")
-                % (vrt_iso_datetime_ns(dt_ext_context.integer_seconds_timestamp,
-                                       dt_ext_context.fractional_seconds_timestamp))
-                % (trackerStrings[tracker])
-                % (dt_ext_context.tracking_enabled ? "true" : "false")
-                % (dt_ext_context.refraction ? "true" : "false")
-                % (dt_ext_context.dt_model ? "true" : "false")
-                % (dt_ext_context.refraction_j2000 ? "true" : "false")
-                % (dt_ext_context.dt_model_j2000 ? "true" : "false")
-                % ((180.0 / M_PI) * dt_ext_context.azimuth)
-                % ((180.0 / M_PI) * dt_ext_context.elevation)
-                % ((180.0 / M_PI) * dt_ext_context.azimuth_error)
-                % ((180.0 / M_PI) * dt_ext_context.elevation_error)
-                % ((180.0 / M_PI) * dt_ext_context.azimuth_offset)
-                % ((180.0 / M_PI) * dt_ext_context.elevation_offset)
-                % ((12.0 / M_PI) * dt_ext_context.ra_setpoint)
-                % ((180.0 / M_PI) * dt_ext_context.dec_setpoint)
-                % ((12.0 / M_PI) * dt_ext_context.ra_current)
-                % ((180.0 / M_PI) * dt_ext_context.dec_current)
-                % dt_ext_context.focusbox);
+            const uint32_t tracker =
+                (dt_ext_context.active_tracker < sizeof(trackerStrings) / sizeof(trackerStrings[0]))
+                    ? dt_ext_context.active_tracker
+                    : 0;
+            json += str(
+                boost::format(",\n    \"dt\": {\n"
+                              "        \"datetime\": \"%s\",\n"
+                              "        \"pointing:active_tracker\": \"%s\",\n"
+                              "        \"pointing:tracking_enabled\": %s,\n"
+                              "        \"pointing:refraction\": %s,\n"
+                              "        \"pointing:dt_model\": %s,\n"
+                              "        \"pointing:refraction_j2000\": %s,\n"
+                              "        \"pointing:dt_model_j2000\": %s,\n"
+                              "        \"pointing:current:az_deg\": %.3f,\n"
+                              "        \"pointing:current:el_deg\": %.3f,\n"
+                              "        \"pointing:error:az_deg\": %.3f,\n"
+                              "        \"pointing:error:el_deg\": %.3f,\n"
+                              "        \"pointing:offset:az_deg\": %.3f,\n"
+                              "        \"pointing:offset:el_deg\": %.3f,\n"
+                              "        \"pointing:setpoint:ra_h\": %.3f,\n"
+                              "        \"pointing:setpoint:dec_deg\": %.3f,\n"
+                              "        \"pointing:current:ra_h\": %.3f,\n"
+                              "        \"pointing:current:dec_deg\": %.3f,\n"
+                              "        \"focusbox_position_mm\": %.0f\n"
+                              "    }") %
+                (vrt_iso_datetime_ns(dt_ext_context.integer_seconds_timestamp,
+                                     dt_ext_context.fractional_seconds_timestamp)) %
+                (trackerStrings[tracker]) % (dt_ext_context.tracking_enabled ? "true" : "false") %
+                (dt_ext_context.refraction ? "true" : "false") % (dt_ext_context.dt_model ? "true" : "false") %
+                (dt_ext_context.refraction_j2000 ? "true" : "false") %
+                (dt_ext_context.dt_model_j2000 ? "true" : "false") % ((180.0 / M_PI) * dt_ext_context.azimuth) %
+                ((180.0 / M_PI) * dt_ext_context.elevation) % ((180.0 / M_PI) * dt_ext_context.azimuth_error) %
+                ((180.0 / M_PI) * dt_ext_context.elevation_error) % ((180.0 / M_PI) * dt_ext_context.azimuth_offset) %
+                ((180.0 / M_PI) * dt_ext_context.elevation_offset) % ((12.0 / M_PI) * dt_ext_context.ra_setpoint) %
+                ((180.0 / M_PI) * dt_ext_context.dec_setpoint) % ((12.0 / M_PI) * dt_ext_context.ra_current) %
+                ((180.0 / M_PI) * dt_ext_context.dec_current) % dt_ext_context.focusbox);
         }
 
         if (tracking and tracker_ext_context.tracker_ext_context_received) {
-            json += str(boost::format(",\n    \"tracker\": {\n"
-                "        \"datetime\": \"%s\",\n"
-                "        \"object_name\": \"%.32s\",\n"
-                "        \"tracking_source\": \"%.32s\",\n"
-                "        \"object_id\": %i,\n"
-                "        \"az_deg\": %.3f,\n"
-                "        \"el_deg\": %.3f,\n"
-                "        \"ra_h\": %.3f,\n"
-                "        \"dec_deg\": %.3f,\n"
-                "        \"distance\": %.2f,\n"
-                "        \"speed\": %.2f,\n"
-                "        \"frequency\": %.0f,\n"
-                "        \"doppler\": %.4f,\n"
-                "        \"doppler_rate\": %.4f\n"
-                "    }")
-                % (vrt_iso_datetime_ns(tracker_ext_context.integer_seconds_timestamp,
-                                       tracker_ext_context.fractional_seconds_timestamp))
-                % (tracker_ext_context.object_name)
-                % (tracker_ext_context.tracking_source)
-                % (tracker_ext_context.object_id)
-                % (tracker_ext_context.azimuth)
-                % (tracker_ext_context.elevation)
-                % ((12.0 / 180.0) * tracker_ext_context.ra)
-                % (tracker_ext_context.dec)
-                % (tracker_ext_context.distance)
-                % (tracker_ext_context.speed)
-                % (tracker_ext_context.frequency)
-                % (tracker_ext_context.doppler)
-                % (tracker_ext_context.doppler_rate));
+            json +=
+                str(boost::format(",\n    \"tracker\": {\n"
+                                  "        \"datetime\": \"%s\",\n"
+                                  "        \"object_name\": \"%.32s\",\n"
+                                  "        \"tracking_source\": \"%.32s\",\n"
+                                  "        \"object_id\": %i,\n"
+                                  "        \"az_deg\": %.3f,\n"
+                                  "        \"el_deg\": %.3f,\n"
+                                  "        \"ra_h\": %.3f,\n"
+                                  "        \"dec_deg\": %.3f,\n"
+                                  "        \"distance\": %.2f,\n"
+                                  "        \"speed\": %.2f,\n"
+                                  "        \"frequency\": %.0f,\n"
+                                  "        \"doppler\": %.4f,\n"
+                                  "        \"doppler_rate\": %.4f\n"
+                                  "    }") %
+                    (vrt_iso_datetime_ns(tracker_ext_context.integer_seconds_timestamp,
+                                         tracker_ext_context.fractional_seconds_timestamp)) %
+                    (tracker_ext_context.object_name) % (tracker_ext_context.tracking_source) %
+                    (tracker_ext_context.object_id) % (tracker_ext_context.azimuth) % (tracker_ext_context.elevation) %
+                    ((12.0 / 180.0) * tracker_ext_context.ra) % (tracker_ext_context.dec) %
+                    (tracker_ext_context.distance) % (tracker_ext_context.speed) % (tracker_ext_context.frequency) %
+                    (tracker_ext_context.doppler) % (tracker_ext_context.doppler_rate));
         }
 
         if (final) {
             const uint64_t end_second = abs_pos / sample_rate;
 
             json += str(boost::format(",\n    \"summary\": {\n"
-                "        \"end_datetime\": \"%s\",\n"
-                "        \"duration_seconds\": %.6f,\n"
-                "        \"frames_written\": %llu,\n"
-                "        \"frames_invalid\": %llu,\n"
-                "        \"samples_written\": %llu,\n"
-                "        \"fill_samples\": %llu,\n"
-                "        \"vrt_frames_lost\": %llu,\n"
-                "        \"vrt_packets_late\": %llu,\n"
-                "        \"resyncs\": %llu,\n"
-                "        \"jitter_packets\": %llu,\n"
-                "        \"context_changes\": %llu")
-                % (vrt_iso_datetime_ns(end_second,
-                                       (uint64_t)(((unsigned __int128)(abs_pos % sample_rate) *
-                                                   VRT_PS_PER_SECOND) / sample_rate)))
-                % ((double)(abs_pos - start_abs) / sample_rate)
-                % (unsigned long long)frames_written
-                % (unsigned long long)frames_invalid
-                % (unsigned long long)num_total_samps
-                % (unsigned long long)fill_samps
-                % (unsigned long long)lost_vrt_frames
-                % (unsigned long long)late_packets
-                % (unsigned long long)resyncs
-                % (unsigned long long)jitter_packets
-                % (unsigned long long)context_changes);
+                                      "        \"end_datetime\": \"%s\",\n"
+                                      "        \"duration_seconds\": %.6f,\n"
+                                      "        \"frames_written\": %llu,\n"
+                                      "        \"frames_invalid\": %llu,\n"
+                                      "        \"samples_written\": %llu,\n"
+                                      "        \"fill_samples\": %llu,\n"
+                                      "        \"vrt_frames_lost\": %llu,\n"
+                                      "        \"vrt_packets_late\": %llu,\n"
+                                      "        \"resyncs\": %llu,\n"
+                                      "        \"jitter_packets\": %llu,\n"
+                                      "        \"context_changes\": %llu") %
+                        (vrt_iso_datetime_ns(
+                            end_second, (uint64_t)(((unsigned __int128)(abs_pos % sample_rate) * VRT_PS_PER_SECOND) /
+                                                   sample_rate))) %
+                        ((double)(abs_pos - start_abs) / sample_rate) % (unsigned long long)frames_written %
+                        (unsigned long long)frames_invalid % (unsigned long long)num_total_samps %
+                        (unsigned long long)fill_samps % (unsigned long long)lost_vrt_frames %
+                        (unsigned long long)late_packets % (unsigned long long)resyncs %
+                        (unsigned long long)jitter_packets % (unsigned long long)context_changes);
 
             /* Occupancy over the data received, which is what says whether the
              * quantizer was set up well: near 50/50 for 1 bit and near
@@ -587,19 +548,18 @@ int main(int argc, char* argv[])
                     uint64_t total = 0;
                     for (uint32_t s = 0; s < (1u << bits); s++)
                         total += counts[c][s];
-                    json += str(boost::format(",\n        \"state_occupancy_percent_%s\": [")
-                                % (c == 0 ? "i" : "q"));
+                    json += str(boost::format(",\n        \"state_occupancy_percent_%s\": [") % (c == 0 ? "i" : "q"));
                     for (uint32_t s = 0; s < (1u << bits); s++)
-                        json += str(boost::format("%s%.3f") % (s > 0 ? ", " : "")
-                                    % (total > 0 ? 100.0 * counts[c][s] / total : 0.0));
+                        json += str(boost::format("%s%.3f") % (s > 0 ? ", " : "") %
+                                    (total > 0 ? 100.0 * counts[c][s] / total : 0.0));
                     json += "]";
                 }
             } else if (sample_count > 0) {
                 for (int c = 0; c < 2; c++)
                     json += str(boost::format(",\n        \"%s_peak\": %.0f,\n"
-                                              "        \"%s_rms\": %.1f")
-                                % (c == 0 ? "i" : "q") % sample_peak[c]
-                                % (c == 0 ? "i" : "q") % sqrt(sample_sumsq[c] / sample_count));
+                                              "        \"%s_rms\": %.1f") %
+                                (c == 0 ? "i" : "q") % sample_peak[c] % (c == 0 ? "i" : "q") %
+                                sqrt(sample_sumsq[c] / sample_count));
             }
 
             json += "\n    }";
@@ -611,8 +571,7 @@ int main(int argc, char* argv[])
         metafile.close();
     };
 
-    while (not stop_signal_called and
-           (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
 
         const auto now = std::chrono::steady_clock::now();
 
@@ -654,8 +613,7 @@ int main(int argc, char* argv[])
                  * are, and 16 bit components only need their sign bit flipped.
                  * Other sizes would need a coding this tool does not know. */
                 if (bits != 1 and bits != 2 and bits != 16) {
-                    std::cerr << "# Error: " << bits
-                              << " bits per component is not supported, expected 1, 2 or 16."
+                    std::cerr << "# Error: " << bits << " bits per component is not supported, expected 1, 2 or 16."
                               << std::endl;
                     fatal = true;
                     break;
@@ -664,30 +622,28 @@ int main(int argc, char* argv[])
                 bits_per_sample = 2 * bits;
                 sample_rate     = vrt_context.sample_rate;
 
-                if (vrt_context.has_payload_format and
-                    vrt_context.item_packing_field_size != bits) {
+                if (vrt_context.has_payload_format and vrt_context.item_packing_field_size != bits) {
                     std::cerr << "# Error: the payload packs components in "
-                              << (unsigned)vrt_context.item_packing_field_size
-                              << " bits instead of " << bits
+                              << (unsigned)vrt_context.item_packing_field_size << " bits instead of " << bits
                               << ", padded payloads are not supported." << std::endl;
                     fatal = true;
                     break;
                 }
 
-                if (not vdif_solve_geometry(sample_rate, bits_per_sample, frame_bytes_option,
-                                            &payload_bytes, &samples_per_frame, &frames_per_second)) {
+                if (not vdif_solve_geometry(sample_rate, bits_per_sample, frame_bytes_option, &payload_bytes,
+                                            &samples_per_frame, &frames_per_second)) {
                     std::cerr << boost::format("# Error: no data frame size gives an integral number "
                                                "of frames per second at %u samples per second and %u "
-                                               "bits per sample.\n")
-                                     % sample_rate % bits_per_sample;
+                                               "bits per sample.\n") %
+                                     sample_rate % bits_per_sample;
                     fatal = true;
                     break;
                 }
 
                 if (frame_bytes_given and payload_bytes != frame_bytes_option) {
                     std::cerr << boost::format("# Error: a data array of %u bytes does not give an "
-                                               "integral number of frames per second, %u bytes does.\n")
-                                     % frame_bytes_option % payload_bytes;
+                                               "integral number of frames per second, %u bytes does.\n") %
+                                     frame_bytes_option % payload_bytes;
                     fatal = true;
                     break;
                 }
@@ -713,8 +669,8 @@ int main(int argc, char* argv[])
                 std::cout << boost::format("#    Frames per second: %u\n") % frames_per_second;
                 std::cout << boost::format("#    Bits per component: %u (complex)\n") % bits;
                 if (station_is_ascii)
-                    std::cout << boost::format("#    Station ID: %u (%c%c)\n") % station_id %
-                                     (char)(station_id >> 8) % (char)(station_id & 0xFF);
+                    std::cout << boost::format("#    Station ID: %u (%c%c)\n") % station_id % (char)(station_id >> 8) %
+                                     (char)(station_id & 0xFF);
                 else
                     std::cout << boost::format("#    Station ID: %u\n") % station_id;
                 std::cout << boost::format("#    Thread ID: %u\n") % thread_id;
@@ -740,15 +696,15 @@ int main(int argc, char* argv[])
                  * size, so neither can change within a recording */
                 if (vrt_context.sample_rate != sample_rate) {
                     std::cerr << boost::format("# Error: the sample rate changed from %u to %u, "
-                                               "stopping.\n")
-                                     % sample_rate % vrt_context.sample_rate;
+                                               "stopping.\n") %
+                                     sample_rate % vrt_context.sample_rate;
                     fatal = true;
                     break;
                 }
                 if (vrt_context.has_payload_format and vrt_context.data_item_size != bits) {
                     std::cerr << boost::format("# Error: the sample size changed from %u to %u bits, "
-                                               "stopping.\n")
-                                     % bits % (unsigned)vrt_context.data_item_size;
+                                               "stopping.\n") %
+                                     bits % (unsigned)vrt_context.data_item_size;
                     fatal = true;
                     break;
                 }
@@ -773,7 +729,7 @@ int main(int argc, char* argv[])
                 tracker_process(buffer, sizeof(buffer), &vrt_packet, &tracker_ext_context);
         }
 
-        if (not (start_rx and vrt_packet.data and vrt_packet.num_rx_samps > 0))
+        if (not(start_rx and vrt_packet.data and vrt_packet.num_rx_samps > 0))
             continue;
 
         if (vrt_packet.lost_frame) {
@@ -790,23 +746,22 @@ int main(int argc, char* argv[])
             continue;
         }
 
-        const uint32_t* payload      = &buffer[vrt_packet.offset];
+        const uint32_t *payload         = &buffer[vrt_packet.offset];
         const uint64_t payload_words_in = len / 4 - vrt_packet.offset;
-        uint64_t       num_samps     = payload_words_in * 32 / bits_per_sample;
+        uint64_t num_samps              = payload_words_in * 32 / bits_per_sample;
 
         if (num_samps == 0)
             continue;
 
         /* Occupancy of the quantizer states, or the levels of a 16 bit stream */
         if (bits <= 2) {
-            const uint8_t* p      = (const uint8_t*)payload;
-            const size_t   nbytes = num_samps * bits_per_sample / 8;
+            const uint8_t *p    = (const uint8_t *)payload;
+            const size_t nbytes = num_samps * bits_per_sample / 8;
             for (size_t i = 0; i < nbytes; i++)
                 byte_hist[p[i]]++;
         } else {
             for (uint64_t i = 0; i < num_samps; i++) {
-                const double v[2] = {(double)(int16_t)(payload[i] & 0xFFFF),
-                                     (double)(int16_t)(payload[i] >> 16)};
+                const double v[2] = {(double)(int16_t)(payload[i] & 0xFFFF), (double)(int16_t)(payload[i] >> 16)};
                 for (int c = 0; c < 2; c++) {
                     sample_peak[c] = std::max(sample_peak[c], std::fabs(v[c]));
                     sample_sumsq[c] += v[c] * v[c];
@@ -818,9 +773,8 @@ int main(int argc, char* argv[])
         /* Position of the first sample of this packet, in samples since 1970.
          * The fractional timestamp is in picoseconds, the rounding error of the
          * conversion is far below one sample. */
-        uint64_t pkt_abs =
-            (uint64_t)vrt_packet.integer_seconds_timestamp * sample_rate +
-            (uint64_t)llround((double)vrt_packet.fractional_seconds_timestamp * 1e-12 * sample_rate);
+        uint64_t pkt_abs = (uint64_t)vrt_packet.integer_seconds_timestamp * sample_rate +
+                           (uint64_t)llround((double)vrt_packet.fractional_seconds_timestamp * 1e-12 * sample_rate);
 
         bool just_started = false;
 
@@ -833,8 +787,7 @@ int main(int argc, char* argv[])
              * middle of a second. Frame numbers are counted within the second
              * either way, so the frames say for themselves where they belong. */
             if (not have_start) {
-                start_abs = int_second ? ((uint64_t)vrt_packet.integer_seconds_timestamp + 1) * sample_rate
-                                       : pkt_abs;
+                start_abs = int_second ? ((uint64_t)vrt_packet.integer_seconds_timestamp + 1) * sample_rate : pkt_abs;
                 if (start_at_timestamp)
                     start_abs = std::max(start_abs, (uint64_t)start_second_requested * sample_rate);
                 have_start = true;
@@ -855,17 +808,15 @@ int main(int argc, char* argv[])
              * so a timestamp that falls between two samples is rounded to the
              * nearest one. The remainder is the same for the whole recording
              * and is reported in the metadata, for a clock model to take up. */
-            const double frac_samples =
-                (double)vrt_packet.fractional_seconds_timestamp * 1e-12 * sample_rate;
-            start_residual = ((double)llround(frac_samples) - frac_samples) / sample_rate;
+            const double frac_samples = (double)vrt_packet.fractional_seconds_timestamp * 1e-12 * sample_rate;
+            start_residual            = ((double)llround(frac_samples) - frac_samples) / sample_rate;
 
             abs_pos      = begin;
             start_abs    = begin;
             started      = true;
             just_started = true;
 
-            if (not vdif_epoch_from_unix((int64_t)(start_abs / sample_rate), &reference_epoch,
-                                         &epoch_start)) {
+            if (not vdif_epoch_from_unix((int64_t)(start_abs / sample_rate), &reference_epoch, &epoch_start)) {
                 std::cerr << "# Error: could not determine the VDIF reference epoch." << std::endl;
                 fatal = true;
                 break;
@@ -873,11 +824,10 @@ int main(int argc, char* argv[])
             vdif_set_epoch(&header, reference_epoch);
 
             std::cout << boost::format("#    Reference epoch: %u (%s)\n") % (unsigned)reference_epoch %
-                             boost::posix_time::to_iso_extended_string(
-                                 boost::posix_time::from_time_t(epoch_start));
+                             boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(epoch_start));
             std::cout << boost::format("#    Start: %s (second %lld of epoch), frame %u\n") %
-                             boost::posix_time::to_iso_extended_string(boost::posix_time::from_time_t(
-                                 start_abs / sample_rate)) %
+                             boost::posix_time::to_iso_extended_string(
+                                 boost::posix_time::from_time_t(start_abs / sample_rate)) %
                              (long long int)((int64_t)(start_abs / sample_rate) - epoch_start) %
                              (uint32_t)((start_abs % sample_rate) / samples_per_frame);
             if (start_residual != 0)
@@ -946,14 +896,13 @@ int main(int argc, char* argv[])
         append_samples(payload, src_sample, num_samps);
         num_total_samps += num_samps;
 
-        if (progress and
-            std::chrono::duration<double>(now - last_stats).count() > VDIF_STATS_INTERVAL) {
+        if (progress and std::chrono::duration<double>(now - last_stats).count() > VDIF_STATS_INTERVAL) {
 
             const double elapsed = std::chrono::duration<double>(now - last_stats).count();
 
-            std::cout << "\t" << boost::format("%.1f fps, %llu invalid") %
-                                     ((frames_written - last_stats_frames) / elapsed) %
-                                     (unsigned long long)frames_invalid;
+            std::cout << "\t"
+                      << boost::format("%.1f fps, %llu invalid") % ((frames_written - last_stats_frames) / elapsed) %
+                             (unsigned long long)frames_invalid;
 
             if (bits <= 2) {
                 uint64_t counts[2][4];
@@ -1006,19 +955,14 @@ int main(int argc, char* argv[])
 
     if (do_auto_file and started and not null) {
 
-        boost::posix_time::ptime starttime =
-            boost::posix_time::from_time_t(start_abs / sample_rate);
-        std::string timestring = boost::posix_time::to_iso_extended_string(starttime);
+        boost::posix_time::ptime starttime = boost::posix_time::from_time_t(start_abs / sample_rate);
+        std::string timestring             = boost::posix_time::to_iso_extended_string(starttime);
         std::replace(timestring.begin(), timestring.end(), ':', '_');
         std::replace(timestring.begin(), timestring.end(), '-', '_');
         std::replace(timestring.begin(), timestring.end(), 'T', '_');
 
-        boost::format auto_format = boost::format("%s_%s_%.3fMHz_%.2fMsps_ci%u")
-                    % (auto_file)
-                    % (timestring)
-                    % (vrt_context.rf_freq / 1e6)
-                    % (vrt_context.sample_rate / 1e6)
-                    % bits;
+        boost::format auto_format = boost::format("%s_%s_%.3fMHz_%.2fMsps_ci%u") % (auto_file) % (timestring) %
+                                    (vrt_context.rf_freq / 1e6) % (vrt_context.sample_rate / 1e6) % bits;
 
         boost::filesystem::rename(data_filename, auto_format.str() + ".vdif");
         boost::filesystem::rename(meta_filename, auto_format.str() + ".vdif-meta");
@@ -1026,7 +970,7 @@ int main(int argc, char* argv[])
 
     /* Clean up files of a run that never got to write anything */
     if (not null and not started) {
-        for (const std::string& name : {data_filename, meta_filename})
+        for (const std::string &name : {data_filename, meta_filename})
             if (boost::filesystem::exists(name) and boost::filesystem::is_empty(name))
                 boost::filesystem::remove(name);
     }

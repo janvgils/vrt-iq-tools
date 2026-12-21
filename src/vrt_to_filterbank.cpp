@@ -10,7 +10,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/thread/thread.hpp>
 
-
 #include <chrono>
 // #include <complex>
 #include <csignal>
@@ -63,7 +62,7 @@ inline float get_abs_val(std::complex<int8_t> t)
     return std::fabs(t.real());
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // FFTW
@@ -80,7 +79,7 @@ int main(int argc, char* argv[])
     uint32_t channel;
     uint32_t integrations;
     uint32_t num_bins = 0;
-    uint32_t threads = 1;
+    uint32_t threads  = 1;
     int32_t machine_id, telescope_id, data_type;
     int hwm;
     bool power2;
@@ -161,15 +160,14 @@ int main(int argc, char* argv[])
             return ~0;
         }
         // Print parsed time
-        std::cout << "# UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps)
-                  << std::endl;
+        std::cout << "# UTC start time: " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps) << std::endl;
     }
 
     std::vector<std::string> coord_strings;
     char *ptr;
     if (vm.count("coordinates")) {
-        boost::split(coord_strings, coords, boost::is_any_of(", "),boost::token_compress_on);
-        if (coord_strings.size()!=4) {
+        boost::split(coord_strings, coords, boost::is_any_of(", "), boost::token_compress_on);
+        if (coord_strings.size() != 4) {
             printf("Incorrect number of coordinates. Exiting.\n");
             exit(1);
         }
@@ -178,7 +176,7 @@ int main(int argc, char* argv[])
         // }
     }
 
-    write_ptr = fopen(file.c_str(),"wb");  // w for write, b for binary
+    write_ptr = fopen(file.c_str(), "wb");  // w for write, b for binary
 
     context_type vrt_context;
     dt_ext_context_type dt_ext_context;
@@ -189,22 +187,22 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (zmq_split) {
         main_port += channel;
         vrt_packet.channel_filt = 1;
     } else {
-        vrt_packet.channel_filt = 1<<channel;
+        vrt_packet.channel_filt = 1 << channel;
     }
 
     // ZMQ
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
@@ -219,16 +217,15 @@ int main(int argc, char* argv[])
     auto last_update                     = start_time;
     unsigned long long last_update_samps = 0;
 
-    bool first_frame = true;
-    bool start_rx = false;
+    bool first_frame                           = true;
+    bool start_rx                              = false;
     uint64_t last_fractional_seconds_timestamp = 0;
 
-    uint32_t signal_pointer = 0;
+    uint32_t signal_pointer      = 0;
     uint32_t integration_counter = 0;
 
     int exit_code = EXIT_SUCCESS;
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
 
         int len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -245,16 +242,17 @@ int main(int argc, char* argv[])
 
             if (vm.count("bin-size")) {
                 if (power2) {
-                    num_bins = (uint32_t)((float)vrt_context.sample_rate/(float)bin_size);
-                    uint32_t pow2 = (uint32_t)(log2(num_bins)+0.8);
-                    num_bins = pow(2,pow2);
+                    num_bins      = (uint32_t)((float)vrt_context.sample_rate / (float)bin_size);
+                    uint32_t pow2 = (uint32_t)(log2(num_bins) + 0.8);
+                    num_bins      = pow(2, pow2);
                 } else {
-                    num_bins = (uint32_t)((float)vrt_context.sample_rate/(float)bin_size);
+                    num_bins = (uint32_t)((float)vrt_context.sample_rate / (float)bin_size);
                 }
             }
 
             if (vm.count("integration-time")) {
-                integrations = (uint32_t)((double)integration_time/((double)num_bins/(double)vrt_context.sample_rate));
+                integrations =
+                    (uint32_t)((double)integration_time / ((double)num_bins / (double)vrt_context.sample_rate));
             }
 
             if (total_time > 0)
@@ -262,26 +260,27 @@ int main(int argc, char* argv[])
 
             fftw_plan_with_nthreads(threads);
 
-            signal = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_bins);
-            result = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_bins);
-            plan = fftw_plan_dft_1d(num_bins, signal, result, FFTW_FORWARD, FFTW_ESTIMATE);
-            magnitudes = (float*)malloc(num_bins * sizeof(float));
-            memset(magnitudes, 0, num_bins*sizeof(float));
+            signal     = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_bins);
+            result     = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_bins);
+            plan       = fftw_plan_dft_1d(num_bins, signal, result, FFTW_FORWARD, FFTW_ESTIMATE);
+            magnitudes = (float *)malloc(num_bins * sizeof(float));
+            memset(magnitudes, 0, num_bins * sizeof(float));
 
             printf("# Filterbank parameters:\n");
             printf("#    Bins: %u\n", num_bins);
-            printf("#    Bin size [Hz]: %.0f\n", ((double)vrt_context.sample_rate)/((double)num_bins));
+            printf("#    Bin size [Hz]: %.0f\n", ((double)vrt_context.sample_rate) / ((double)num_bins));
             printf("#    Integrations: %u\n", integrations);
-            printf("#    Integration Time [sec]: %.4f\n", (double)integrations*(double)num_bins/(double)vrt_context.sample_rate);
+            printf("#    Integration Time [sec]: %.4f\n",
+                   (double)integrations * (double)num_bins / (double)vrt_context.sample_rate);
         }
 
         if (start_rx and vrt_packet.data and (dt_ext_context.dt_ext_context_received or not dt_trace)) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet) {
+                if (not continue_on_bad_packet) {
                     exit_code = 1;
                     break;
-               }
+                }
 
             if (start_at_timestamp) {
                 const struct vrt_time_ps vrt_timestamp = {(int64_t)vrt_packet.integer_seconds_timestamp,
@@ -290,213 +289,214 @@ int main(int argc, char* argv[])
                     continue;
                 } else {
                     start_at_timestamp = false;
-                    last_update = now;
-                    start_time = now;
+                    last_update        = now;
+                    start_time         = now;
                 }
             }
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
+                    start_time  = now;
                 }
             }
 
             if (first_frame) {
-                std::cout << boost::format(
-                                 "# First frame: %u samples, %u full secs, %.09f frac secs")
-                                 % vrt_packet.num_rx_samps
-                                 % vrt_packet.integer_seconds_timestamp
-                                 % ((double)vrt_packet.fractional_seconds_timestamp/1e12)
+                std::cout << boost::format("# First frame: %u samples, %u full secs, %.09f frac secs") %
+                                 vrt_packet.num_rx_samps % vrt_packet.integer_seconds_timestamp %
+                                 ((double)vrt_packet.fractional_seconds_timestamp / 1e12)
                           << std::endl;
                 first_frame = false;
 
                 // Filterbank Header
-                const char* keyword;
-                const char* string;
+                const char *keyword;
+                const char *string;
                 int32_t len;
                 int32_t int_value;
                 double double_value;
 
                 keyword = "HEADER_START";
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
+                len     = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
 
-                keyword = "machine_id";
+                keyword   = "machine_id";
                 int_value = machine_id;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "telescope_id";
+                keyword   = "telescope_id";
                 int_value = telescope_id;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "data_type";
+                keyword   = "data_type";
                 int_value = data_type;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "ibeam";
+                keyword   = "ibeam";
                 int_value = 1;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
                 keyword = "source_name";
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
+                len     = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
                 len = strlen(source_name.c_str());
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)source_name.c_str(), len, 1, write_ptr);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)source_name.c_str(), len, 1, write_ptr);
 
-                keyword = "nchans";
+                keyword   = "nchans";
                 int_value = num_bins;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "nbeams";
+                keyword   = "nbeams";
                 int_value = 1;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "nbits";
+                keyword   = "nbits";
                 int_value = 32;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
-                keyword = "nifs";
+                keyword   = "nifs";
                 int_value = 1;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &int_value, sizeof(int_value), 1, write_ptr);
+                len       = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&int_value, sizeof(int_value), 1, write_ptr);
 
                 keyword = "fch1";
                 if (neg_foff)
-                    double_value = (double)vrt_context.rf_freq/1e6+(double)vrt_context.sample_rate/2e6;
+                    double_value = (double)vrt_context.rf_freq / 1e6 + (double)vrt_context.sample_rate / 2e6;
                 else
-                    double_value = (double)vrt_context.rf_freq/1e6-(double)vrt_context.sample_rate/2e6;
+                    double_value = (double)vrt_context.rf_freq / 1e6 - (double)vrt_context.sample_rate / 2e6;
                 len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
                 keyword = "foff";
                 if (neg_foff)
-                    double_value = -((double)vrt_context.sample_rate/1e6)/((double)num_bins);
+                    double_value = -((double)vrt_context.sample_rate / 1e6) / ((double)num_bins);
                 else
-                    double_value = ((double)vrt_context.sample_rate/1e6)/((double)num_bins);
+                    double_value = ((double)vrt_context.sample_rate / 1e6) / ((double)num_bins);
                 len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                keyword = "tstart";
-                double_value = ((double)vrt_packet.integer_seconds_timestamp+(double)vrt_packet.fractional_seconds_timestamp/1e12)/86400.0 + 40587.0;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                keyword      = "tstart";
+                double_value = ((double)vrt_packet.integer_seconds_timestamp +
+                                (double)vrt_packet.fractional_seconds_timestamp / 1e12) /
+                                   86400.0 +
+                               40587.0;
+                len          = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                keyword = "tsamp";
-                double_value = (double)integrations*(double)num_bins/(double)vrt_context.sample_rate;
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
-                fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                keyword      = "tsamp";
+                double_value = (double)integrations * (double)num_bins / (double)vrt_context.sample_rate;
+                len          = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
+                fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
                 if (dt_trace) {
-                    keyword = "src_raj";
-                    double ra_h = ((12.0/M_PI)*dt_ext_context.ra_current);
-                    int ra_hours = (int)ra_h;
-                    int ra_minutes = (int)(ra_h*60)%60;
-                    double ra_seconds = fmod(ra_h*3600.0, 60.0);
-                    double_value = ra_hours*1e4 + ra_minutes*1e2 + ra_seconds;
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    keyword           = "src_raj";
+                    double ra_h       = ((12.0 / M_PI) * dt_ext_context.ra_current);
+                    int ra_hours      = (int)ra_h;
+                    int ra_minutes    = (int)(ra_h * 60) % 60;
+                    double ra_seconds = fmod(ra_h * 3600.0, 60.0);
+                    double_value      = ra_hours * 1e4 + ra_minutes * 1e2 + ra_seconds;
+                    len               = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "src_dej";
-                    double dec_deg = ((180.0/M_PI)*dt_ext_context.dec_current);
-                    int dec_degrees = (int)dec_deg;
-                    int dec_minutes = (int)(dec_deg*60.0)%60;
-                    double dec_seconds = fmod(dec_deg*3600, 60.0);
-                    double_value = dec_degrees*1e4 + dec_minutes*1e2 + dec_seconds;
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    keyword            = "src_dej";
+                    double dec_deg     = ((180.0 / M_PI) * dt_ext_context.dec_current);
+                    int dec_degrees    = (int)dec_deg;
+                    int dec_minutes    = (int)(dec_deg * 60.0) % 60;
+                    double dec_seconds = fmod(dec_deg * 3600, 60.0);
+                    double_value       = dec_degrees * 1e4 + dec_minutes * 1e2 + dec_seconds;
+                    len                = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "az_start";
-                    double_value = ((180.0/M_PI)*dt_ext_context.azimuth);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    keyword      = "az_start";
+                    double_value = ((180.0 / M_PI) * dt_ext_context.azimuth);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "za_start";
-                    double_value = 90.0 - ((180.0/M_PI)*dt_ext_context.elevation);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    keyword      = "za_start";
+                    double_value = 90.0 - ((180.0 / M_PI) * dt_ext_context.elevation);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
                 } else if (vm.count("coordinates")) {
-                    keyword = "src_raj";
+                    keyword      = "src_raj";
                     double_value = strtod(coord_strings[0].c_str(), &ptr);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "src_dej";
+                    keyword      = "src_dej";
                     double_value = strtod(coord_strings[1].c_str(), &ptr);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "az_start";
+                    keyword      = "az_start";
                     double_value = strtod(coord_strings[2].c_str(), &ptr);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
 
-                    keyword = "za_start";
+                    keyword      = "za_start";
                     double_value = strtod(coord_strings[3].c_str(), &ptr);
-                    len = strlen(keyword);
-                    fwrite( &len, sizeof(len), 1, write_ptr);
-                    fwrite( (char*)keyword, len, 1, write_ptr);
-                    fwrite( &double_value, sizeof(double_value), 1, write_ptr);
+                    len          = strlen(keyword);
+                    fwrite(&len, sizeof(len), 1, write_ptr);
+                    fwrite((char *)keyword, len, 1, write_ptr);
+                    fwrite(&double_value, sizeof(double_value), 1, write_ptr);
                 }
 
                 keyword = "HEADER_END";
-                len = strlen(keyword);
-                fwrite( &len, sizeof(len), 1, write_ptr);
-                fwrite( (char*)keyword, len, 1, write_ptr);
+                len     = strlen(keyword);
+                fwrite(&len, sizeof(len), 1, write_ptr);
+                fwrite((char *)keyword, len, 1, write_ptr);
                 // end header
             }
 
@@ -504,11 +504,11 @@ int main(int argc, char* argv[])
             for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
 
                 int16_t re;
-                memcpy(&re, (char*)&buffer[vrt_packet.offset+i], 2);
+                memcpy(&re, (char *)&buffer[vrt_packet.offset + i], 2);
                 int16_t img;
-                memcpy(&img, (char*)&buffer[vrt_packet.offset+i]+2, 2);
-                signal[signal_pointer][REAL] = mult*re;
-                signal[signal_pointer][IMAG] = mult*img;
+                memcpy(&img, (char *)&buffer[vrt_packet.offset + i] + 2, 2);
+                signal[signal_pointer][REAL] = mult * re;
+                signal[signal_pointer][IMAG] = mult * img;
                 mult *= -1;
 
                 signal_pointer++;
@@ -522,19 +522,18 @@ int main(int argc, char* argv[])
                     for (uint32_t i = 0; i < num_bins; ++i) {
                         size_t index;
                         if (neg_foff)
-                            index = num_bins-1-i;
+                            index = num_bins - 1 - i;
                         else
                             index = i;
-                        magnitudes[index] += (result[i][REAL] * result[i][REAL] +
-                                  result[i][IMAG] * result[i][IMAG]);
+                        magnitudes[index] += (result[i][REAL] * result[i][REAL] + result[i][IMAG] * result[i][IMAG]);
                     }
                     integration_counter++;
                     if (integration_counter == integrations) {
                         for (uint32_t i = 0; i < num_bins; ++i)
                             magnitudes[i] /= (float)integrations;
-                        fwrite(magnitudes, num_bins*sizeof(float), 1, write_ptr);
+                        fwrite(magnitudes, num_bins * sizeof(float), 1, write_ptr);
                         integration_counter = 0;
-                        memset(magnitudes, 0, num_bins*sizeof(float));
+                        memset(magnitudes, 0, num_bins * sizeof(float));
                     }
                 }
             }
@@ -542,12 +541,13 @@ int main(int argc, char* argv[])
             fflush(write_ptr);
 
             num_total_samps += vrt_packet.num_rx_samps;
-
         }
 
         if (vrt_packet.extended_context) {
             if (not dt_trace_warning_given and dt_ext_context.dt_ext_context_received and not dt_trace) {
-                std::cerr << "WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?" << std::endl;
+                std::cerr
+                    << "WARNING: DT metadata is present in the stream, but it is ignored. Did you forget --dt-trace?"
+                    << std::endl;
                 dt_trace_warning_given = true;
             }
             dt_process(buffer, sizeof(buffer), &vrt_packet, &dt_ext_context);
@@ -558,32 +558,30 @@ int main(int argc, char* argv[])
                 last_update_samps += vrt_packet.num_rx_samps;
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (int i=0; i<vrt_packet.num_rx_samps; i++ ) {
-                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset+i]);
+                for (int i = 0; i < vrt_packet.num_rx_samps; i++) {
+                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset + i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/vrt_packet.num_rx_samps;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/vrt_packet.num_rx_samps) << "% I clip, ";
+                sum_i = sum_i / vrt_packet.num_rx_samps;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / vrt_packet.num_rx_samps) << "% I clip, ";
                 std::cout << std::endl;
-
             }
         }
     }

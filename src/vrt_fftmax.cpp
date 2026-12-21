@@ -62,14 +62,14 @@ inline float get_abs_val(std::complex<int8_t> t)
     return std::fabs(t.real());
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // FFTW
     fftw_complex *signal, *result;
     fftw_plan plan;
     uint32_t num_points = 0;
-    uint32_t fft_len = 1;
+    uint32_t fft_len    = 1;
 
     int32_t min_bin, max_bin;
 
@@ -135,28 +135,28 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     if (zmq_split) {
         main_port += channel;
         vrt_packet.channel_filt = 1;
     } else {
-        vrt_packet.channel_filt = 1<<channel;
+        vrt_packet.channel_filt = 1 << channel;
     }
 
     // ZMQ
-    void *context = zmq_ctx_new();
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *context              = zmq_ctx_new();
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
 
@@ -166,15 +166,14 @@ int main(int argc, char* argv[])
     auto last_update                     = start_time;
     unsigned long long last_update_samps = 0;
 
-    bool first_frame = true;
-    bool start_rx = false;
+    bool first_frame                           = true;
+    bool start_rx                              = false;
     uint64_t last_fractional_seconds_timestamp = 0;
 
     uint32_t signal_pointer = 0;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-           and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+           (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
         int len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -192,56 +191,56 @@ int main(int argc, char* argv[])
 
         if (not start_rx and vrt_packet.context) {
             vrt_print_context(&vrt_context);
-            start_rx = true;
-            num_points = fft_len*vrt_context.sample_rate;
+            start_rx   = true;
+            num_points = fft_len * vrt_context.sample_rate;
 
             min_bin = 0;
             max_bin = num_points;
 
             if (vm.count("min-offset")) {
-                min_bin = min_offset+num_points/2;
+                min_bin = min_offset + num_points / 2;
                 min_bin = min_bin < 0 ? 0 : min_bin;
                 min_bin = min_bin > num_points ? num_points : min_bin;
             }
 
             if (vm.count("max-offset")) {
-                max_bin = max_offset+num_points/2;
+                max_bin = max_offset + num_points / 2;
                 max_bin = max_bin < 0 ? 0 : max_bin;
                 max_bin = max_bin > num_points ? num_points : max_bin;
             }
 
-            signal = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_points);
-            result = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_points);
-            plan = fftw_plan_dft_1d(num_points, signal, result, FFTW_FORWARD, FFTW_ESTIMATE);
+            signal = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_points);
+            result = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_points);
+            plan   = fftw_plan_dft_1d(num_points, signal, result, FFTW_FORWARD, FFTW_ESTIMATE);
         }
 
         if (start_rx and vrt_packet.data) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
-                    stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+                    start_time  = now;
+                    stop_time   = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
                 }
             }
 
             int mult = 1;
             for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
                 int16_t re;
-                memcpy(&re, (char*)&buffer[vrt_packet.offset+i], 2);
+                memcpy(&re, (char *)&buffer[vrt_packet.offset + i], 2);
                 int16_t img;
-                memcpy(&img, (char*)&buffer[vrt_packet.offset+i]+2, 2);
-                signal[signal_pointer][REAL] = mult*re;
-                signal[signal_pointer][IMAG] = mult*img;
+                memcpy(&img, (char *)&buffer[vrt_packet.offset + i] + 2, 2);
+                signal[signal_pointer][REAL] = mult * re;
+                signal[signal_pointer][IMAG] = mult * img;
                 mult *= -1;
 
                 signal_pointer++;
@@ -252,43 +251,41 @@ int main(int argc, char* argv[])
 
                     fftw_execute(plan);
 
-                    double max = 0;
+                    double max    = 0;
                     int32_t max_i = -1;
 
-                    uint32_t dc = num_points/2;
+                    uint32_t dc = num_points / 2;
 
                     for (uint32_t i = 0; i < num_points; ++i) {
-                        double mag = sqrt(result[i][REAL] * result[i][REAL] +
-                                  result[i][IMAG] * result[i][IMAG]);
-                        if ( (mag > max) and (i >= min_bin) and (i <= max_bin) and not (ignore_dc && i==dc)) {
-                            max = mag;
+                        double mag = sqrt(result[i][REAL] * result[i][REAL] + result[i][IMAG] * result[i][IMAG]);
+                        if ((mag > max) and (i >= min_bin) and (i <= max_bin) and not(ignore_dc && i == dc)) {
+                            max   = mag;
                             max_i = i;
                         }
                     }
 
-                    uint64_t seconds = vrt_packet.integer_seconds_timestamp;
+                    uint64_t seconds      = vrt_packet.integer_seconds_timestamp;
                     uint64_t frac_seconds = vrt_packet.fractional_seconds_timestamp;
-                    frac_seconds += (i+1)*1e12/vrt_context.sample_rate;
+                    frac_seconds += (i + 1) * 1e12 / vrt_context.sample_rate;
                     if (frac_seconds > 1e12) {
                         frac_seconds -= 1e12;
                         seconds++;
                     }
 
-                    double peak_hz = vrt_context.rf_freq + (double)max_i/(double)fft_len - vrt_context.sample_rate/2;
-                    printf("%lu.%09li, %.2f, %.3f\n", static_cast<unsigned long>(seconds), static_cast<long>(frac_seconds/1e3), peak_hz, 20*log10(max/(double)num_points));
+                    double peak_hz =
+                        vrt_context.rf_freq + (double)max_i / (double)fft_len - vrt_context.sample_rate / 2;
+                    printf("%lu.%09li, %.2f, %.3f\n", static_cast<unsigned long>(seconds),
+                           static_cast<long>(frac_seconds / 1e3), peak_hz, 20 * log10(max / (double)num_points));
                     fflush(stdout);
                 }
             }
 
-
             num_total_samps += vrt_packet.num_rx_samps;
 
             if (start_rx and first_frame) {
-                std::cout << boost::format(
-                                 "# First frame: %u samples, %u full secs, %.09f frac secs")
-                                 % vrt_packet.num_rx_samps
-                                 % vrt_packet.integer_seconds_timestamp
-                                 % ((double)vrt_packet.fractional_seconds_timestamp/1e12)
+                std::cout << boost::format("# First frame: %u samples, %u full secs, %.09f frac secs") %
+                                 vrt_packet.num_rx_samps % vrt_packet.integer_seconds_timestamp %
+                                 ((double)vrt_packet.fractional_seconds_timestamp / 1e12)
                           << std::endl;
                 first_frame = false;
                 // Header
@@ -301,32 +298,30 @@ int main(int argc, char* argv[])
                 last_update_samps += vrt_packet.num_rx_samps;
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (int i=0; i<vrt_packet.num_rx_samps; i++ ) {
-                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset+i]);
+                for (int i = 0; i < vrt_packet.num_rx_samps; i++) {
+                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset + i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/vrt_packet.num_rx_samps;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/vrt_packet.num_rx_samps) << "% I clip, ";
+                sum_i = sum_i / vrt_packet.num_rx_samps;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / vrt_packet.num_rx_samps) << "% I clip, ";
                 std::cout << std::endl;
-
             }
         }
     }
@@ -335,5 +330,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

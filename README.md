@@ -1,13 +1,17 @@
 # vrt-iq-tools
 
-vrt-iq-tools is a collection of programs used for streaming IQ data using (a slightly modified variant of) [libvrt](https://github.com/ember91/libvrt), which in turn implements part of the [ANSI/VITA 49.0 Radio Transport](https://www.vita.com/resources/Documents/Articles/IEEE%20CAS%20Mag%202012.pdf) (VRT) standard. Most of the tools use VRT streams over ZMQ sockets.
+vrt-iq-tools is a collection of programs used for streaming IQ data using (a
+slightly modified variant of) [libvrt](https://github.com/ember91/libvrt), which
+in turn implements part of the
+[ANSI/VITA 49.0 Radio Transport](https://www.vita.com/resources/Documents/Articles/IEEE%20CAS%20Mag%202012.pdf)
+(VRT) standard. Most of the tools use VRT streams over ZMQ sockets.
 
 ## Installation
 
 ### Dependencies
 
-This package needs much of libboost, libzmq, libfftw3 and libfftw3f. On a clean Ubuntu 24.04 system, these can be installed with:
-
+This package needs much of libboost, libzmq, libfftw3 and libfftw3f. On a clean
+Ubuntu 24.04 system, these can be installed with:
 
 ```bash
 apt install libboost-chrono-dev libboost-date-time-dev libboost-filesystem-dev libboost-program-options-dev libboost-system-dev libboost-thread-dev libzmq3-dev libfftw3-dev libfftw3-single3
@@ -15,13 +19,16 @@ apt install libboost-chrono-dev libboost-date-time-dev libboost-filesystem-dev l
 
 Optional dependencies:
 
-* `librtlsdr-dev` for RTL-SDR support
-* `libuhd-dev` for UHD (USRP) support
-* `libiio-dev` and `libad9361-dev` for IIO (PLUTO) support
-* The Epiq Sidekiq SDK for Sidekiq support (aarch64 only). CMake looks for it in `/opt/sidekiq_sdk_current`, `~/sidekiq_sdk_current` or `SIDEKIQ_DIR`; with the Makefile use `make sidekiq SIDEKIQ_SDK=<path>`
-* `gnuradio-dev` for gnuradio support (`vrt_to_gnuradio`)
-* `nvidia-cuda-toolkit-gcc` for GPU acceleration of some tools
-* `libpsrdada` for DADA support, see [installation instructions](https://psrdada.sourceforge.net/download.shtml)
+- `librtlsdr-dev` for RTL-SDR support
+- `libuhd-dev` for UHD (USRP) support
+- `libiio-dev` and `libad9361-dev` for IIO (PLUTO) support
+- The Epiq Sidekiq SDK for Sidekiq support (aarch64 only). CMake looks for it in
+  `/opt/sidekiq_sdk_current`, `~/sidekiq_sdk_current` or `SIDEKIQ_DIR`; with the
+  Makefile use `make sidekiq SIDEKIQ_SDK=<path>`
+- `gnuradio-dev` for gnuradio support (`vrt_to_gnuradio`)
+- `nvidia-cuda-toolkit-gcc` for GPU acceleration of some tools
+- `libpsrdada` for DADA support, see
+  [installation instructions](https://psrdada.sourceforge.net/download.shtml)
 
 ### Compilation
 
@@ -34,61 +41,107 @@ cmake ..
 make install -j
 ```
 
-Alternatively, the project can be built with the Makefile. To do that, edit the Makefile to your liking before compiling (`make -j && make install`). Some features (like SoapySDR support) are not available when built with the Makefile.
+Alternatively, the project can be built with the Makefile. To do that, edit the
+Makefile to your liking before compiling (`make -j && make install`). Some
+features (like SoapySDR support) are not available when built with the Makefile.
 
 ## Usage
 
 ### Creating a VRT stream from an SDR or file:
 
-* `usrp_to_vrt`: Create VRT stream from an [Ettus USRP](https://www.ettus.com/products/) SDR device (e.g. B210). Also supports transmit. With `--pps` the context packets carry the LO error measured against the PPS (RF reference frequency offset, in Hz).
-* `rfspace_to_vrt`: Create VRT stream from [RFSpace](http://www.rfspace.com) SDR device.
-* `rtlsdr_to_vrt`: Create VRT stream from [RTL-SDR](https://www.rtl-sdr.com/) device.
-* `airspy_to_vrt`: Create VRT stream from [Airspy R2 and mini](https://airspy.com/airspy-r2/) device.
-* `airspyhf_to_vrt`: Create VRT stream from [Airspy HF+](https://airspy.com/airspy-hf-plus/) device.
-* `iio_to_vrt`: Create VRT stream from an IIO device, such as the [ADALM-PLUTO](https://www.analog.com/en/resources/evaluation-hardware-and-software/evaluation-boards-kits/adalm-pluto.html).
-* `sidekiq_to_vrt`: Create VRT stream from an [Epiq Sidekiq](https://epiqsolutions.com) SDR (mPCIe, M.2). With `--pps` the clock is synchronized to an external PPS (e.g. from GPS), and with `--pps-track` the timestamps follow the PPS edges. The LO error measured against the PPS is sent in the context packets (RF reference frequency offset, in Hz).
-* `sigmf_to_vrt`: Create VRT stream from [SigMF](https://sigmf.org) recording, or with `--vrt` from a VRT recording.
-* `play_vrt`: Create VRT stream from [SigMF](https://sigmf.org) recording, intended for transmitting.
+- `usrp_to_vrt`: Create VRT stream from an
+  [Ettus USRP](https://www.ettus.com/products/) SDR device (e.g. B210). Also
+  supports transmit. With `--pps` the context packets carry the LO error
+  measured against the PPS (RF reference frequency offset, in Hz).
+- `rfspace_to_vrt`: Create VRT stream from [RFSpace](http://www.rfspace.com) SDR
+  device.
+- `rtlsdr_to_vrt`: Create VRT stream from [RTL-SDR](https://www.rtl-sdr.com/)
+  device.
+- `airspy_to_vrt`: Create VRT stream from
+  [Airspy R2 and mini](https://airspy.com/airspy-r2/) device.
+- `airspyhf_to_vrt`: Create VRT stream from
+  [Airspy HF+](https://airspy.com/airspy-hf-plus/) device.
+- `iio_to_vrt`: Create VRT stream from an IIO device, such as the
+  [ADALM-PLUTO](https://www.analog.com/en/resources/evaluation-hardware-and-software/evaluation-boards-kits/adalm-pluto.html).
+- `sidekiq_to_vrt`: Create VRT stream from an
+  [Epiq Sidekiq](https://epiqsolutions.com) SDR (mPCIe, M.2). With `--pps` the
+  clock is synchronized to an external PPS (e.g. from GPS), and with
+  `--pps-track` the timestamps follow the PPS edges. The LO error measured
+  against the PPS is sent in the context packets (RF reference frequency offset,
+  in Hz).
+- `sigmf_to_vrt`: Create VRT stream from [SigMF](https://sigmf.org) recording,
+  or with `--vrt` from a VRT recording.
+- `play_vrt`: Create VRT stream from [SigMF](https://sigmf.org) recording,
+  intended for transmitting.
 
 ### Clients:
 
-* `vrt_to_sigmf`: Store IQ and metadata as [SigMF](https://sigmf.org) recording, or with `--vrt` as raw VRT. A measured RF frequency offset in the stream is stored as `vrt:rf_frequency_offset` (Hz), and `sigmf_to_vrt` plays it back.
-* `vrt_spectrum`: Create spectra, store in CSV or ECSV format (compatible with [Astropy](https://astropy.org)). With `--gnuplot`, output can be piped to Gnuplot. With `--fftmax` you can show only the frequency of the bin with the maximum. Used for Doppler tracking. Options `--two` and `--four` to square and double square the signal before making a spectrum.
-* `vrt_to_filterbank`: Create spectra, store in [sigproc](https://sigproc.sourceforge.net/) filterbank format.
-* `vrt_rffft`: Create spectra and store in [STRF](https://github.com/cbassa/strf) format.
-* `vrt_pulsar`: Channelize, dedisperse and fold pulsar data.
-* `vrt_tuner`: Extract a sub-band from a VRT stream.
-* `vrt_channelizer`: Polyphase Channelizer, extracts all sub-bands from a VRT stream.
-* `vrt_merge`: Merges two VRT streams into a single synchronized stream with two channels. Requires equal timestamps in the streams, or, with `--tolerance <samples>`, timestamps that agree to within that many sample periods (`--tolerance 1` merges streams aligned to within one sample).
-* `vrt_hybrid`: Software hybrid coupler. Coherently combines the two channels of a VRT stream with a given phase angle, after equalizing their amplitudes. For example creates RHCP and LHCP from H and V channels.
-* `vrt_quantize`: 1-bit quantization of a VRT stream.
-* `vrt_correlate`: Create cross-spectrum of two channels.
+- `vrt_to_sigmf`: Store IQ and metadata as [SigMF](https://sigmf.org) recording,
+  or with `--vrt` as raw VRT. A measured RF frequency offset in the stream is
+  stored as `vrt:rf_frequency_offset` (Hz), and `sigmf_to_vrt` plays it back.
+- `vrt_spectrum`: Create spectra, store in CSV or ECSV format (compatible with
+  [Astropy](https://astropy.org)). With `--gnuplot`, output can be piped to
+  Gnuplot. With `--fftmax` you can show only the frequency of the bin with the
+  maximum. Used for Doppler tracking. Options `--two` and `--four` to square and
+  double square the signal before making a spectrum.
+- `vrt_to_filterbank`: Create spectra, store in
+  [sigproc](https://sigproc.sourceforge.net/) filterbank format.
+- `vrt_rffft`: Create spectra and store in
+  [STRF](https://github.com/cbassa/strf) format.
+- `vrt_pulsar`: Channelize, dedisperse and fold pulsar data.
+- `vrt_tuner`: Extract a sub-band from a VRT stream.
+- `vrt_channelizer`: Polyphase Channelizer, extracts all sub-bands from a VRT
+  stream.
+- `vrt_merge`: Merges two VRT streams into a single synchronized stream with two
+  channels. Requires equal timestamps in the streams, or, with
+  `--tolerance <samples>`, timestamps that agree to within that many sample
+  periods (`--tolerance 1` merges streams aligned to within one sample).
+- `vrt_hybrid`: Software hybrid coupler. Coherently combines the two channels of
+  a VRT stream with a given phase angle, after equalizing their amplitudes. For
+  example creates RHCP and LHCP from H and V channels.
+- `vrt_quantize`: 1-bit quantization of a VRT stream.
+- `vrt_correlate`: Create cross-spectrum of two channels.
 
 ### GPU Clients:
 
-* `vrt_gpu_fftmax`: Create spectra, store only the frequency of the bin with the maximum. Used for Doppler tracking.
-* `vrt_gpu_channelizer`: Polyphase GPU Channelizer, extracts all sub-bands from a VRT stream.
+- `vrt_gpu_fftmax`: Create spectra, store only the frequency of the bin with the
+  maximum. Used for Doppler tracking.
+- `vrt_gpu_channelizer`: Polyphase GPU Channelizer, extracts all sub-bands from
+  a VRT stream.
 
 ### Converting to other stream types:
-* `vrt_to_stdout`: Stream IQ to standard output. Useful for streaming to [PhantomSDR](https://github.com/PhantomSDR/PhantomSDR).
-* `vrt_to_rtl_tcp`: Stream as 8-bit RTL-TCP stream.
-* `vrt_to_gnuradio`: Stream IQ to ZeroMQ socket to be used in [GNURadio](https://www.gnuradio.org).
-* `vrt_to_fifo`: Write IQ to a fifo buffer.
-* `vrt_to_udp`: Stream IQ as fc32 UDP packets.
-* `vrt_to_dada`: Stream to a [psrdada](https://psrdada.sourceforge.net/) ring buffer, to be used with pulsar software such as [dspsr](https://dspsr.sourceforge.net/).
-* `vrt_to_vdif`: Write a single channel as [VDIF](https://vlbi.org/vlbi-standards/vdif/) data frames, for VLBI correlators such as [DiFX](https://www.atnf.csiro.au/vlbi/dokuwiki/doku.php/difx/start). Supports the 1- and 2-bit streams of `vrt_quantize` as well as 16-bit streams. VRT metadata that has no place in a VDIF header is written to a `.vdif-meta` file.
-* `vrt_soapy`: Make existing VRT instances (on localhost, on standard ports) available as [Soapy](https://github.com/pothosware/SoapySDR) devices.
+
+- `vrt_to_stdout`: Stream IQ to standard output. Useful for streaming to
+  [PhantomSDR](https://github.com/PhantomSDR/PhantomSDR).
+- `vrt_to_rtl_tcp`: Stream as 8-bit RTL-TCP stream.
+- `vrt_to_gnuradio`: Stream IQ to ZeroMQ socket to be used in
+  [GNURadio](https://www.gnuradio.org).
+- `vrt_to_fifo`: Write IQ to a fifo buffer.
+- `vrt_to_udp`: Stream IQ as fc32 UDP packets.
+- `vrt_to_dada`: Stream to a [psrdada](https://psrdada.sourceforge.net/) ring
+  buffer, to be used with pulsar software such as
+  [dspsr](https://dspsr.sourceforge.net/).
+- `vrt_to_vdif`: Write a single channel as
+  [VDIF](https://vlbi.org/vlbi-standards/vdif/) data frames, for VLBI
+  correlators such as
+  [DiFX](https://www.atnf.csiro.au/vlbi/dokuwiki/doku.php/difx/start). Supports
+  the 1- and 2-bit streams of `vrt_quantize` as well as 16-bit streams. VRT
+  metadata that has no place in a VDIF header is written to a `.vdif-meta` file.
+- `vrt_soapy`: Make existing VRT instances (on localhost, on standard ports)
+  available as [Soapy](https://github.com/pothosware/SoapySDR) devices.
 
 ### Miscellaneous:
-* `vrt_metadata`: Print metadata of a VRT stream. `--freq-offset` adds the measured RF frequency offset as a column.
-* `vrt_forwarder`: Forward ZMQ stream.
-* `vrt_to_void`: Template for new clients and connection testing.
-* `control_vrt`: Control devices, e.g. to set gain or frequency.
+
+- `vrt_metadata`: Print metadata of a VRT stream. `--freq-offset` adds the
+  measured RF frequency offset as a column.
+- `vrt_forwarder`: Forward ZMQ stream.
+- `vrt_to_void`: Template for new clients and connection testing.
+- `control_vrt`: Control devices, e.g. to set gain or frequency.
 
 ## Contributing
 
-Contributing patches can be done by opening pull requests.
-You can verify the linting of your patches using `pre-commit`.
+Contributing patches can be done by opening pull requests. You can verify the
+linting of your patches using `pre-commit`.
 
 To run all checks you run `pre-commit run -a`
 
@@ -96,8 +149,8 @@ For individual checks and their details see .pre-commit-config.yaml
 
 ### Testing
 
-This project also includes unit tests, to compile and run these set
-CMake option `-DVRT_IQ_TOOLS_TESTING=ON`.
+This project also includes unit tests, to compile and run these set CMake option
+`-DVRT_IQ_TOOLS_TESTING=ON`.
 
 Next you can use `ctest` to run these.
 
@@ -110,12 +163,12 @@ ctest --test-dir build/tests
 
 ### Dependencies
 
-Among `pre-commit` there are several additional dependencies used
-when contributing. Most of these are used in testing.
+Among `pre-commit` there are several additional dependencies used when
+contributing. Most of these are used in testing.
 
-* `pre-commit`: Tool to organize checks such as linting and unit tests
-* `Catch2`: Unit testing framework
-* `mimicpp`: Mocking framework
+- `pre-commit`: Tool to organize checks such as linting and unit tests
+- `Catch2`: Unit testing framework
+- `mimicpp`: Mocking framework
 
 ## License
 

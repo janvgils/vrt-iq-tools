@@ -36,14 +36,14 @@
 #include "vrt-rx-queue.h"
 
 #define HF_ATT_MAX (8)
-#define HF_MAX_FREQ (31e6)      // the HF input, and its gain controls, end here
+#define HF_MAX_FREQ (31e6)  // the HF input, and its gain controls, end here
 
 // Attenuation of the HF attenuator steps and gain of the HF preamplifier, in
 // dB. Measured with a signal generator at 10 MHz on one Airspy HF+ (firmware
 // R3.0.6-CD), so the gain reported in the context is approximate. The driver
 // documents steps of 6 dB and a preamplifier that is compensated digitally;
 // the measurement matched neither.
-static const double hf_att_db[HF_ATT_MAX + 1] = { 0.0, 3.2, 7.8, 13.3, 17.6, 23.7, 30.6, 36.7, 41.3 };
+static const double hf_att_db[HF_ATT_MAX + 1] = {0.0, 3.2, 7.8, 13.3, 17.6, 23.7, 30.6, 36.7, 41.3};
 #define HF_LNA_DB (14.0)
 
 unsigned long long num_total_samps = 0;
@@ -74,26 +74,27 @@ template <typename samp_type> inline float get_abs_val(samp_type t)
     return std::fabs(t);
 }
 
-int parse_u64(const char* s, uint64_t* const value) {
+int parse_u64(const char *s, uint64_t *const value)
+{
     uint_fast8_t base = 10;
-    char* s_end;
+    char *s_end;
     uint64_t u64_value;
 
-    if( strlen(s) > 2 ) {
-        if( s[0] == '0' ) {
-            if( (s[1] == 'x') || (s[1] == 'X') ) {
+    if (strlen(s) > 2) {
+        if (s[0] == '0') {
+            if ((s[1] == 'x') || (s[1] == 'X')) {
                 base = 16;
                 s += 2;
-            } else if( (s[1] == 'b') || (s[1] == 'B') ) {
+            } else if ((s[1] == 'b') || (s[1] == 'B')) {
                 base = 2;
                 s += 2;
             }
         }
     }
 
-    s_end = (char*)s;
+    s_end     = (char *)s;
     u64_value = strtoull(s, &s_end, base);
-    if( (s != s_end) && (*s_end == 0) ) {
+    if ((s != s_end) && (*s_end == 0)) {
         *value = u64_value;
         return AIRSPYHF_SUCCESS;
     } else {
@@ -108,7 +109,7 @@ int parse_u64(const char* s, uint64_t* const value) {
 // rate (measured with firmware R3.0.6-CD: 9 dB at 384 kS/s, 13 dB at 256 kS/s,
 // 16 dB at 192 kS/s). Without a signal the receiver noise is then less than one
 // int16 step. The library does not report that gain; --scale makes up for it.
-static inline int16_t float_to_int16(float value, float scale, uint64_t* clipped)
+static inline int16_t float_to_int16(float value, float scale, uint64_t *clipped)
 {
     const float scaled = value * scale;
 
@@ -123,22 +124,22 @@ static inline int16_t float_to_int16(float value, float scale, uint64_t* clipped
     return (int16_t)lrintf(scaled);
 }
 
-int rx_callback(airspyhf_transfer_t* transfer)
+int rx_callback(airspyhf_transfer_t *transfer)
 {
     const struct vrt_time_ps arrival = vrt_time_now();
 
-    hf_rx_state* rx = (hf_rx_state*)transfer->ctx;
+    hf_rx_state *rx = (hf_rx_state *)transfer->ctx;
 
     if (not rx->queue.enabled.load() or transfer->samples == nullptr or transfer->sample_count <= 0)
         return 0;
 
     const size_t count = (size_t)transfer->sample_count;
-    uint64_t clipped = 0;
+    uint64_t clipped   = 0;
 
-    rx->converted.resize(2*count);
+    rx->converted.resize(2 * count);
     for (size_t i = 0; i < count; i++) {
-        rx->converted[2*i]   = float_to_int16(transfer->samples[i].re, rx->scale, &clipped);
-        rx->converted[2*i+1] = float_to_int16(transfer->samples[i].im, rx->scale, &clipped);
+        rx->converted[2 * i]     = float_to_int16(transfer->samples[i].re, rx->scale, &clipped);
+        rx->converted[2 * i + 1] = float_to_int16(transfer->samples[i].im, rx->scale, &clipped);
     }
     if (clipped > 0)
         rx->clipped += clipped;
@@ -148,24 +149,24 @@ int rx_callback(airspyhf_transfer_t* transfer)
     return 0;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
     // variables to be set by po
     std::string merge_address, dev_given, agc_threshold;
     uint16_t instance, port, merge_port;
     int hwm;
     int rt_priority = 0;
-    int32_t ppb = 0;
-    uint32_t att = 0;
+    int32_t ppb     = 0;
+    uint32_t att    = 0;
     double rate, freq, setup_time, if_freq, scale_db;
     bool merge;
 
     // Airspy HF+
-    airspyhf_device_t* device = 0;
+    airspyhf_device_t *device                          = 0;
     char airspyhf_version[MAX_VERSION_STRING_SIZE + 1] = "";
-    uint64_t serial_number_val = 0;
-    uint32_t sample_rate_u32 = 0;
-    uint32_t nsrates = 0;
+    uint64_t serial_number_val                         = 0;
+    uint32_t sample_rate_u32                           = 0;
+    uint32_t nsrates                                   = 0;
 
     // setup the program options
     po::options_description desc("Allowed options");
@@ -246,8 +247,10 @@ int main(int argc, char* argv[])
         fprintf(stderr, "argument error: frequency %.0f Hz out of range\n", freq);
         return EXIT_FAILURE;
     }
-    if (not ((freq >= 9e3 and freq <= 31e6) or (freq >= 60e6 and freq <= 260e6)))
-        fprintf(stderr, "Warning: frequency %.0f Hz is outside the specified ranges of 9 kHz to 31 MHz and 60 to 260 MHz.\n", freq);
+    if (not((freq >= 9e3 and freq <= 31e6) or (freq >= 60e6 and freq <= 260e6)))
+        fprintf(stderr,
+                "Warning: frequency %.0f Hz is outside the specified ranges of 9 kHz to 31 MHz and 60 to 260 MHz.\n",
+                freq);
 
     /* VRT init */
     struct vrt_packet p;
@@ -261,7 +264,7 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     // ZMQ
@@ -269,14 +272,14 @@ int main(int argc, char* argv[])
 
     // Checked explicitly: assert() is compiled out in release builds (NDEBUG),
     // so a failed bind (e.g. port already in use) would go unnoticed.
-    auto zmq_fail = [](const char* what, const std::string& endpoint) {
+    auto zmq_fail = [](const char *what, const std::string &endpoint) {
         fprintf(stderr, "Error: unable to %s %s: %s\n", what, endpoint.c_str(), zmq_strerror(errno));
         return EXIT_FAILURE;
     };
 
-    void *context = zmq_ctx_new();
+    void *context   = zmq_ctx_new();
     void *responder = zmq_socket(context, ZMQ_PUB);
-    if (zmq_setsockopt (responder, ZMQ_SNDHWM, &hwm, sizeof hwm) != 0)
+    if (zmq_setsockopt(responder, ZMQ_SNDHWM, &hwm, sizeof hwm) != 0)
         return zmq_fail("set the high water mark on", "the VRT socket");
 
     std::string connect_string = "tcp://*:" + std::to_string(main_port);
@@ -315,7 +318,7 @@ int main(int argc, char* argv[])
 
     fprintf(stderr, "Supported sample rates:");
     for (uint32_t s = 0; s < nsrates; s++) {
-        fprintf(stderr, " %d kS/s", supported_samplerates[s]/1000);
+        fprintf(stderr, " %d kS/s", supported_samplerates[s] / 1000);
         if (rate == supported_samplerates[s])
             sample_rate_u32 = supported_samplerates[s];
     }
@@ -339,7 +342,7 @@ int main(int argc, char* argv[])
     // At a zero-IF rate the library tunes the LO 5 kHz above the requested
     // frequency and shifts the samples back, so an LO spur sits 5 kHz off centre.
     fprintf(stderr, "Sample rate: %f MS/s IQ (%s)\n", sample_rate_u32 * 0.000001f,
-        airspyhf_is_low_if(device) ? "low IF" : "zero IF");
+            airspyhf_is_low_if(device) ? "low IF" : "zero IF");
 
     airspyhf_read_partid_serialno_t read_partid_serialno;
 
@@ -348,8 +351,7 @@ int main(int argc, char* argv[])
         airspyhf_close(device);
         return EXIT_FAILURE;
     } else
-        fprintf(stderr, "Device Serial Number: 0x%08X%08X\n",
-                read_partid_serialno.serial_no[0],
+        fprintf(stderr, "Device Serial Number: 0x%08X%08X\n", read_partid_serialno.serial_no[0],
                 read_partid_serialno.serial_no[1]);
 
     if (airspyhf_version_string_read(device, &airspyhf_version[0], MAX_VERSION_STRING_SIZE) != AIRSPYHF_SUCCESS)
@@ -387,7 +389,7 @@ int main(int argc, char* argv[])
     // scale. The attenuator, preamplifier and AGC only act on the HF input, and
     // with the AGC on the analog gain is not known.
     const bool hf_input = freq <= HF_MAX_FREQ;
-    double gain = scale_db;
+    double gain         = scale_db;
 
     if (hf_input) {
         if (not hf_agc)
@@ -396,11 +398,14 @@ int main(int argc, char* argv[])
             gain += HF_LNA_DB;
 
         if (hf_agc)
-            fprintf(stderr, "HF AGC: on (threshold %s), HF preamplifier: %s\n", agc_threshold.c_str(), hf_lna ? "on" : "off");
+            fprintf(stderr, "HF AGC: on (threshold %s), HF preamplifier: %s\n", agc_threshold.c_str(),
+                    hf_lna ? "on" : "off");
         else
-            fprintf(stderr, "HF AGC: off, HF attenuator: step %u (about %.1f dB), HF preamplifier: %s\n", att, hf_att_db[att], hf_lna ? "on" : "off");
+            fprintf(stderr, "HF AGC: off, HF attenuator: step %u (about %.1f dB), HF preamplifier: %s\n", att,
+                    hf_att_db[att], hf_lna ? "on" : "off");
     } else if (hf_agc or hf_lna or att > 0) {
-        fprintf(stderr, "Warning: the AGC, attenuator and preamplifier only act on the HF input, below %.0f MHz.\n", HF_MAX_FREQ/1e6);
+        fprintf(stderr, "Warning: the AGC, attenuator and preamplifier only act on the HF input, below %.0f MHz.\n",
+                HF_MAX_FREQ / 1e6);
     }
 
     // Samples received during setup are discarded: the callback only queues
@@ -408,9 +413,9 @@ int main(int argc, char* argv[])
     fprintf(stderr, "Digital scale: %+.1f dB\n", scale_db);
 
     hf_rx_state rx;
-    rx.scale            = 32768.0f * (float)std::pow(10.0, scale_db/20.0);
+    rx.scale            = 32768.0f * (float)std::pow(10.0, scale_db / 20.0);
     rx.queue.rate       = rate;
-    rx.queue.max_blocks = 256; // transfers are only a few thousand samples
+    rx.queue.max_blocks = 256;  // transfers are only a few thousand samples
 
     int realtime_priority = 0;
     if (vm.count("priority")) {
@@ -460,7 +465,7 @@ int main(int argc, char* argv[])
     // own that is large enough for any VRT packet.
     std::vector<uint8_t> merge_buffer(ZMQ_BUFFER_SIZE);
 
-    bool first_frame = true;
+    bool first_frame     = true;
     bool context_changed = true;
 
     /* Warn if not standards compliant */
@@ -479,24 +484,25 @@ int main(int argc, char* argv[])
     uint32_t frame_count = 0;
 
     vrt_rx_packetizer packetizer(samps_per_buff);
-    std::vector<int16_t>& bodydata = packetizer.body;
+    std::vector<int16_t> &bodydata = packetizer.body;
 
     struct vrt_time_ps time_first_sample = {0, 0};
 
     uint64_t dropped_reported = 0;
-    auto last_drop_report = start_time;
+    auto last_drop_report     = start_time;
     uint64_t clipped_reported = 0;
-    auto last_clip_report = start_time;
-    bool stream_failed = false;
+    auto last_clip_report     = start_time;
+    bool stream_failed        = false;
 
     // flush merge queue
     if (merge)
-        while ( zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK) > 0 ) { }
+        while (zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK) > 0) {
+        }
 
     // Start accepting samples. With --int-second the callback starts at the
     // sample that falls on the next integer second.
     rx.queue.int_second = int_second;
-    rx.queue.enabled = true;
+    rx.queue.enabled    = true;
 
     while (not stop_signal_called) {
 
@@ -514,7 +520,6 @@ int main(int argc, char* argv[])
         if (vrt_rx_pop(&rx.queue, &block, &time_first_sample, std::chrono::milliseconds(1))) {
 
             packetizer.feed(block, [&](uint64_t packet_first_sample, bool after_gap) {
-
                 // Samples were lost ahead of this packet: skip a packet count
                 // so that consumers see a lost frame.
                 if (after_gap)
@@ -525,23 +530,21 @@ int main(int argc, char* argv[])
                 time_now = vrt_time_add_samples(time_first_sample, packet_first_sample, rate);
 
                 if (first_frame) {
-                    std::cout << boost::format(
-                                     "First frame: %u full secs, %.09f frac secs")
-                                     % time_now.seconds
-                                     % ((double)time_now.frac_ps/1e12)
+                    std::cout << boost::format("First frame: %u full secs, %.09f frac secs") % time_now.seconds %
+                                     ((double)time_now.frac_ps / 1e12)
                               << std::endl;
                     first_frame = false;
                 }
 
                 num_total_samps += samps_per_buff;
 
-                p.body = bodydata.data();
-                p.header.packet_count = (uint8_t)frame_count%16;
-                p.fields.integer_seconds_timestamp = time_now.seconds;
+                p.body                                = bodydata.data();
+                p.header.packet_count                 = (uint8_t)frame_count % 16;
+                p.fields.integer_seconds_timestamp    = time_now.seconds;
                 p.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
                 zmq_msg_t msg;
-                zmq_msg_init_size (&msg, SIZE*4);
+                zmq_msg_init_size(&msg, SIZE * 4);
 
                 int32_t rv = vrt_write_packet(&p, zmq_msg_data(&msg), SIZE, true);
                 if (rv < 0) {
@@ -567,18 +570,18 @@ int main(int argc, char* argv[])
                     /* VRT Configure. Note that context packets cannot have a trailer word. */
                     vrt_init_context_packet(&pc);
 
-                    pc.fields.integer_seconds_timestamp = time_now.seconds;
+                    pc.fields.integer_seconds_timestamp    = time_now.seconds;
                     pc.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
                     pc.fields.stream_id = p.fields.stream_id;
 
-                    pc.if_context.bandwidth                         = rate;
-                    pc.if_context.sample_rate                       = rate;
-                    pc.if_context.rf_reference_frequency            = freq+if_freq;
-                    pc.if_context.rf_reference_frequency_offset     = 0;
-                    pc.if_context.if_reference_frequency            = if_freq; // 0 for Zero-IF
-                    pc.if_context.gain.stage1                       = gain;
-                    pc.if_context.gain.stage2                       = 0;
+                    pc.if_context.bandwidth                     = rate;
+                    pc.if_context.sample_rate                   = rate;
+                    pc.if_context.rf_reference_frequency        = freq + if_freq;
+                    pc.if_context.rf_reference_frequency_offset = 0;
+                    pc.if_context.if_reference_frequency        = if_freq;  // 0 for Zero-IF
+                    pc.if_context.gain.stage1                   = gain;
+                    pc.if_context.gain.stage2                   = 0;
 
                     // The Airspy HF+ has no external reference input.
                     pc.if_context.state_and_event_indicators.reference_lock = false;
@@ -588,12 +591,12 @@ int main(int argc, char* argv[])
                     pc.if_context.context_field_change_indicator = context_changed;
 
                     pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-                    int32_t rv = vrt_write_packet(&pc, buffer, SIZE, true);
+                    int32_t rv             = vrt_write_packet(&pc, buffer, SIZE, true);
                     if (rv < 0) {
                         fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                     } else {
                         // ZMQ
-                        zmq_send (zmq_server, buffer, rv*4, 0);
+                        zmq_send(zmq_server, buffer, rv * 4, 0);
                     }
 
                     context_changed = false;
@@ -611,7 +614,6 @@ int main(int argc, char* argv[])
                         last_update       = now;
 
                         vrt_rx_print_progress(rate, 0, bodydata.data(), samps_per_buff);
-
                     }
                 }
             });
@@ -623,8 +625,7 @@ int main(int argc, char* argv[])
         const uint64_t dropped_total = rx.queue.dropped_driver + rx.queue.dropped_queue + packetizer.dropped_partial;
         if (dropped_total != dropped_reported and now - last_drop_report > std::chrono::seconds(1)) {
             fprintf(stderr, "Warning: lost %llu samples (%llu in total).\n",
-                (unsigned long long)(dropped_total - dropped_reported),
-                (unsigned long long)dropped_total);
+                    (unsigned long long)(dropped_total - dropped_reported), (unsigned long long)dropped_total);
             dropped_reported = dropped_total;
             last_drop_report = now;
         }
@@ -632,9 +633,10 @@ int main(int argc, char* argv[])
         // Report clipping in the conversion to 16 bits, at most once a second.
         const uint64_t clipped_total = rx.clipped;
         if (clipped_total != clipped_reported and now - last_clip_report > std::chrono::seconds(1)) {
-            fprintf(stderr, "Warning: %llu sample values clipped in the conversion to 16 bits (%llu in total), reduce --scale.\n",
-                (unsigned long long)(clipped_total - clipped_reported),
-                (unsigned long long)clipped_total);
+            fprintf(
+                stderr,
+                "Warning: %llu sample values clipped in the conversion to 16 bits (%llu in total), reduce --scale.\n",
+                (unsigned long long)(clipped_total - clipped_reported), (unsigned long long)clipped_total);
             clipped_reported = clipped_total;
             last_clip_report = now;
         }
@@ -642,15 +644,15 @@ int main(int argc, char* argv[])
         // Merge
         if (merge) {
             int mergelen;
-            while ( (mergelen = zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK)) > 0  ) {
+            while ((mergelen = zmq_recv(merge_zmq, merge_buffer.data(), merge_buffer.size(), ZMQ_NOBLOCK)) > 0) {
                 // zmq_recv() truncates a longer message but returns its full length.
                 if ((size_t)mergelen > merge_buffer.size()) {
                     fprintf(stderr, "Warning: merged message of %d bytes is too long, dropped.\n", mergelen);
                     continue;
                 }
                 zmq_msg_t msg;
-                zmq_msg_init_size (&msg, mergelen);
-                memcpy (zmq_msg_data(&msg), merge_buffer.data(), mergelen);
+                zmq_msg_init_size(&msg, mergelen);
+                memcpy(zmq_msg_data(&msg), merge_buffer.data(), mergelen);
                 zmq_msg_send(&msg, zmq_server, 0);
                 zmq_msg_close(&msg);
             }
@@ -661,25 +663,22 @@ int main(int argc, char* argv[])
 
     if (stats) {
         std::cout << std::endl;
-        const double actual_duration_seconds =
-            std::chrono::duration<float>(actual_stop_time - start_time).count();
+        const double actual_duration_seconds = std::chrono::duration<float>(actual_stop_time - start_time).count();
 
-        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps
-                         % actual_duration_seconds
+        std::cout << boost::format("Received %d samples in %f seconds.") % num_total_samps % actual_duration_seconds
                   << std::endl;
         const double rate = (double)num_total_samps / actual_duration_seconds;
         std::cout << (rate / 1e6) << " Msps." << std::endl;
 
         const uint64_t dropped_driver = rx.queue.dropped_driver;
         const uint64_t dropped_queue  = rx.queue.dropped_queue;
-        std::cout << boost::format("Lost %d samples (%d in the driver, %d in the queue, %d in cut packets).")
-                         % (dropped_driver + dropped_queue + packetizer.dropped_partial)
-                         % dropped_driver % dropped_queue % packetizer.dropped_partial
+        std::cout << boost::format("Lost %d samples (%d in the driver, %d in the queue, %d in cut packets).") %
+                         (dropped_driver + dropped_queue + packetizer.dropped_partial) % dropped_driver %
+                         dropped_queue % packetizer.dropped_partial
                   << std::endl;
 
         const uint64_t clipped = rx.clipped;
-        std::cout << boost::format("Clipped %d sample values in the conversion to 16 bits.") % clipped
-                  << std::endl;
+        std::cout << boost::format("Clipped %d sample values in the conversion to 16 bits.") % clipped << std::endl;
     }
 
     /* clean up */

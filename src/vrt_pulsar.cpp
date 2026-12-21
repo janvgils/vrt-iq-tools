@@ -10,7 +10,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/thread/thread.hpp>
 
-
 #include <chrono>
 // #include <complex>
 #include <csignal>
@@ -68,31 +67,34 @@ inline float get_abs_val(std::complex<int8_t> t)
     return std::fabs(t.real());
 }
 
-inline void swap(float *p,float *q) {
-   float t;
+inline void swap(float *p, float *q)
+{
+    float t;
 
-   t=*p;
-   *p=*q;
-   *q=t;
+    t  = *p;
+    *p = *q;
+    *q = t;
 }
 
-inline void sort(float a[],int n) {
-   int i,j;
+inline void sort(float a[], int n)
+{
+    int i, j;
 
-   for(i = 0;i < n-1;i++) {
-      for(j = 0;j < n-i-1;j++) {
-         if(a[j] > a[j+1])
-            swap(&a[j],&a[j+1]);
-      }
-   }
+    for (i = 0; i < n - 1; i++) {
+        for (j = 0; j < n - i - 1; j++) {
+            if (a[j] > a[j + 1])
+                swap(&a[j], &a[j + 1]);
+        }
+    }
 }
 
-float dm_time(float dm, float freq_mhz) {
+float dm_time(float dm, float freq_mhz)
+{
     // for a DM of 1 we expect 4148.8 usec delay at 1 GHZ.
-    return 4148.8 * dm / (freq_mhz*freq_mhz);
+    return 4148.8 * dm / (freq_mhz * freq_mhz);
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // FFTW
@@ -130,7 +132,7 @@ int main(int argc, char* argv[])
     uint32_t channel;
     int hwm;
     float dm, period, agg_time;
-    uint64_t seqno[] = {0, 0};
+    uint64_t seqno[]   = {0, 0};
     float mean_block[] = {0, 0};
     int time_integrations;
     int buffer_size;
@@ -225,19 +227,19 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
 
     vrt_packet.channel_filt = 0;
 
-     // detect which channels to use
+    // detect which channels to use
     std::vector<std::string> channel_strings;
     std::vector<size_t> channel_nums;
     boost::split(channel_strings, channel_list, boost::is_any_of("\"',"));
     for (size_t ch = 0; ch < channel_strings.size(); ch++) {
         size_t chan = std::stoi(channel_strings[ch]);
         channel_nums.push_back(std::stoi(channel_strings[ch]));
-        vrt_packet.channel_filt |= 1<<std::stoi(channel_strings[ch]);
+        vrt_packet.channel_filt |= 1 << std::stoi(channel_strings[ch]);
     }
 
     if (channel_nums.size() > 2) {
@@ -246,12 +248,12 @@ int main(int argc, char* argv[])
     }
 
     if (zmq_split) {
-        if (channel_nums.size()>1) {
+        if (channel_nums.size() > 1) {
             printf("Multiple channels with --zmq-split is not supported.\n");
             return EXIT_FAILURE;
         }
         main_port += channel_nums[0];
-        channel_nums[0] = 0;
+        channel_nums[0]         = 0;
         vrt_packet.channel_filt = 1;
     }
 
@@ -262,19 +264,19 @@ int main(int argc, char* argv[])
 
     void *context = zmq_ctx_new();
     void *zmq_server;
-    void *subscriber = zmq_socket(context, ZMQ_SUB);
-    int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+    void *subscriber           = zmq_socket(context, ZMQ_SUB);
+    int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
     std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-    rc = zmq_connect(subscriber, connect_string.c_str());
+    rc                         = zmq_connect(subscriber, connect_string.c_str());
     assert(rc == 0);
     zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0);
 
     if (zmq_pub) {
         zmq_server = zmq_socket(context, ZMQ_PUB);
-        rc = zmq_setsockopt(zmq_server, ZMQ_SNDHWM, &hwm, sizeof hwm);
+        rc         = zmq_setsockopt(zmq_server, ZMQ_SNDHWM, &hwm, sizeof hwm);
         assert(rc == 0);
         connect_string = "tcp://*:" + std::to_string(pub_port);
-        rc = zmq_bind(zmq_server, connect_string.c_str()) ;
+        rc             = zmq_bind(zmq_server, connect_string.c_str());
         assert(rc == 0);
     }
 
@@ -282,8 +284,7 @@ int main(int argc, char* argv[])
 
     // time keeping
     auto start_time = std::chrono::steady_clock::now();
-    auto stop_time =
-        start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+    auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
     uint32_t buffer[ZMQ_BUFFER_SIZE];
 
@@ -293,17 +294,16 @@ int main(int argc, char* argv[])
     auto last_update                     = start_time;
     unsigned long long last_update_samps = 0;
 
-    bool start_rx = false;
+    bool start_rx                              = false;
     uint64_t last_fractional_seconds_timestamp = 0;
 
-    uint32_t signal_pointer[] = {0, 0};
-    uint32_t block_counter[] = {0, 0};
+    uint32_t signal_pointer[]      = {0, 0};
+    uint32_t block_counter[]       = {0, 0};
     uint32_t integration_counter[] = {0, 0};
 
     bool first_block = true;
 
-    while (not stop_signal_called
-           and (num_requested_samples > num_total_samps or num_requested_samples == 0) ) {
+    while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0)) {
 
         int len = zmq_recv(subscriber, buffer, ZMQ_BUFFER_SIZE, 0);
 
@@ -318,8 +318,8 @@ int main(int argc, char* argv[])
             continue;
 
         uint32_t ch = 0;
-        for(ch = 0; ch<channel_nums.size(); ch++)
-            if (vrt_packet.stream_id & (1 << channel_nums[ch]) )
+        for (ch = 0; ch < channel_nums.size(); ch++)
+            if (vrt_packet.stream_id & (1 << channel_nums[ch]))
                 break;
 
         uint32_t channel = channel_nums[ch];
@@ -331,72 +331,74 @@ int main(int argc, char* argv[])
             if (total_time > 0)
                 num_requested_samples = total_time * vrt_context.sample_rate;
 
-            block_size = block_time*vrt_context.sample_rate/num_bins;
+            block_size = block_time * vrt_context.sample_rate / num_bins;
 
-            time_integrations = agg_time*(vrt_context.sample_rate/num_bins)/1000;
+            time_integrations = agg_time * (vrt_context.sample_rate / num_bins) / 1000;
 
-            signal = (fftw_complex **)malloc(sizeof(fftw_complex*)*channel_nums.size());
+            signal = (fftw_complex **)malloc(sizeof(fftw_complex *) * channel_nums.size());
 
-            for (size_t ch=0; ch < channel_nums.size(); ch++)
-                signal[ch] = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_bins);
+            for (size_t ch = 0; ch < channel_nums.size(); ch++)
+                signal[ch] = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_bins);
 
-            result = (fftw_complex*) fftw_malloc(sizeof(fftw_complex) * num_bins);
+            result = (fftw_complex *)fftw_malloc(sizeof(fftw_complex) * num_bins);
 
-            for (size_t ch=0; ch < channel_nums.size(); ch++)
+            for (size_t ch = 0; ch < channel_nums.size(); ch++)
                 plan[ch] = fftw_plan_dft_1d(num_bins, signal[ch], result, FFTW_FORWARD, FFTW_ESTIMATE);
 
-            data_block = (float ***)malloc(sizeof(float *)*channel_nums.size());
+            data_block = (float ***)malloc(sizeof(float *) * channel_nums.size());
 
-            for (size_t ch=0; ch < channel_nums.size(); ch++) {
-                data_block[ch] = (float **)malloc(sizeof(float *)*num_bins);
+            for (size_t ch = 0; ch < channel_nums.size(); ch++) {
+                data_block[ch] = (float **)malloc(sizeof(float *) * num_bins);
 
-                for(size_t i=0; i < num_bins; i++) {
-                    data_block[ch][i] = (float *)malloc( 2 * sizeof(float)*block_size);
+                for (size_t i = 0; i < num_bins; i++) {
+                    data_block[ch][i] = (float *)malloc(2 * sizeof(float) * block_size);
                 }
             }
 
-            mean_freq = (float **)malloc(sizeof(float *)*channel_nums.size());
-            mean_time = (float **)malloc(sizeof(float *)*channel_nums.size());
+            mean_freq = (float **)malloc(sizeof(float *) * channel_nums.size());
+            mean_time = (float **)malloc(sizeof(float *) * channel_nums.size());
 
-            for (size_t ch=0; ch < channel_nums.size(); ch++) {
-                mean_freq[ch] = (float*)malloc(num_bins * sizeof(float));
-                mean_time[ch] = (float*)malloc(block_size * sizeof(float));
+            for (size_t ch = 0; ch < channel_nums.size(); ch++) {
+                mean_freq[ch] = (float *)malloc(num_bins * sizeof(float));
+                mean_time[ch] = (float *)malloc(block_size * sizeof(float));
             }
 
-            median_freq = (float*)malloc(num_bins * sizeof(float));
-            median_time = (float*)malloc(block_size * sizeof(float));
+            median_freq = (float *)malloc(num_bins * sizeof(float));
+            median_time = (float *)malloc(block_size * sizeof(float));
 
-            dedisp = (float **)malloc(sizeof(float *)*channel_nums.size());
+            dedisp = (float **)malloc(sizeof(float *) * channel_nums.size());
 
-            for (size_t ch=0; ch < channel_nums.size(); ch++)
-                dedisp[ch] = (float*)malloc( (block_size/time_integrations) * sizeof(float));
+            for (size_t ch = 0; ch < channel_nums.size(); ch++)
+                dedisp[ch] = (float *)malloc((block_size / time_integrations) * sizeof(float));
 
-            dispersion = (int*)malloc(num_bins*sizeof(int));
+            dispersion = (int *)malloc(num_bins * sizeof(int));
 
             // gnuplot
-            buffer_size = 4 * (1000.0/agg_time); // 4 seconds
+            buffer_size = 4 * (1000.0 / agg_time);  // 4 seconds
 
-            plotbuffer = (float **)malloc(sizeof(float *)*channel_nums.size());
-            for (size_t ch=0; ch < channel_nums.size(); ch++)
-                plotbuffer[ch] = (float*)malloc(buffer_size * sizeof(float));
+            plotbuffer = (float **)malloc(sizeof(float *) * channel_nums.size());
+            for (size_t ch = 0; ch < channel_nums.size(); ch++)
+                plotbuffer[ch] = (float *)malloc(buffer_size * sizeof(float));
 
             // data
-            period_samples_float = (1000.0/agg_time)*period;
-            period_samples_int = floor(period_samples_float);
+            period_samples_float = (1000.0 / agg_time) * period;
+            period_samples_int   = floor(period_samples_float);
 
             // create dispersion table
-            float freq_bin0 = (double)(vrt_context.rf_freq - vrt_context.sample_rate/2);
-            float disp_bin0 = dm_time(dm,freq_bin0/1e6) * (float)vrt_context.sample_rate/(float(num_bins));
+            float freq_bin0 = (double)(vrt_context.rf_freq - vrt_context.sample_rate / 2);
+            float disp_bin0 = dm_time(dm, freq_bin0 / 1e6) * (float)vrt_context.sample_rate / (float(num_bins));
 
-            for(size_t chan=0; chan < num_bins; chan++) {
-                float freq = (double)(vrt_context.rf_freq + (chan*(double)vrt_context.sample_rate/(double)num_bins) - vrt_context.sample_rate/2);
-                float disp = dm_time(dm,freq/1e6) * (float)vrt_context.sample_rate/(float(num_bins)) - disp_bin0;
+            for (size_t chan = 0; chan < num_bins; chan++) {
+                float freq =
+                    (double)(vrt_context.rf_freq + (chan * (double)vrt_context.sample_rate / (double)num_bins) -
+                             vrt_context.sample_rate / 2);
+                float disp = dm_time(dm, freq / 1e6) * (float)vrt_context.sample_rate / (float(num_bins)) - disp_bin0;
                 dispersion[chan] = (int)disp;
             }
 
             printf("# Spectrum parameters:\n");
             printf("#    Bins: %u\n", num_bins);
-            printf("#    Bin size [Hz]: %.2f\n", ((double)vrt_context.sample_rate)/((double)num_bins));
+            printf("#    Bin size [Hz]: %.2f\n", ((double)vrt_context.sample_rate) / ((double)num_bins));
             printf("#    Block size: %u\n", block_size);
             printf("#    Aggregations: %u\n", time_integrations);
 
@@ -408,22 +410,20 @@ int main(int argc, char* argv[])
 
             if (audio) {
 
-                uint32_t audio_rate = round(1000.0/agg_time);
+                uint32_t audio_rate = round(1000.0 / agg_time);
 
                 uint32_t num_chans = sum ? 1 : channel_nums.size();
 
-                std::string sox_command = "play -q -r " + std::to_string(audio_rate)
-                        + " --input-buffer 4000 --buffer 500 -c "
-                        + std::to_string(num_chans)
-                        + " -b 16 -e signed-integer -t raw - lowpass 200 rate 40k gain -l "
-                        + std::to_string(gain);
+                std::string sox_command = "play -q -r " + std::to_string(audio_rate) +
+                                          " --input-buffer 4000 --buffer 500 -c " + std::to_string(num_chans) +
+                                          " -b 16 -e signed-integer -t raw - lowpass 200 rate 40k gain -l " +
+                                          std::to_string(gain);
 
                 audio_pipe = popen(sox_command.c_str(), "w");
 
-                if (!audio_pipe)
-                {
-                  printf("Error starting Sox play.\n");
-                  return EXIT_FAILURE;
+                if (!audio_pipe) {
+                    printf("Error starting Sox play.\n");
+                    return EXIT_FAILURE;
                 }
             }
         }
@@ -431,7 +431,7 @@ int main(int argc, char* argv[])
         if (start_rx and vrt_packet.data) {
 
             if (vrt_packet.lost_frame)
-               if (not continue_on_bad_packet)
+                if (not continue_on_bad_packet)
                     break;
 
             if (start_at_timestamp) {
@@ -443,27 +443,28 @@ int main(int argc, char* argv[])
                 } else {
                     start_at_timestamp = false;
                     if (not has_waited_for_start_time) {
-                        std::cerr << "Requested start time " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps) << " lies before first received data" << std::endl;
+                        std::cerr << "Requested start time " << vrt_iso_datetime_ns(utc_time.seconds, utc_time.frac_ps)
+                                  << " lies before first received data" << std::endl;
                         //return EXIT_FAILURE;
                     }
                     last_update = now;
-                    start_time = now;
+                    start_time  = now;
                 }
             }
 
             if (int_second) {
                 // check if fractional second has wrapped
-                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                        continue;
+                if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                    last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                    continue;
                 } else {
-                    int_second = false;
+                    int_second  = false;
                     last_update = now;
-                    start_time = now;
+                    start_time  = now;
                 }
             }
 
-            if (first_block and (ch!=0) ) {
+            if (first_block and (ch != 0)) {
                 continue;
             } else {
                 first_block = false;
@@ -473,17 +474,17 @@ int main(int argc, char* argv[])
             for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
 
                 int16_t re;
-                memcpy(&re, (char*)&buffer[vrt_packet.offset+i], 2);
+                memcpy(&re, (char *)&buffer[vrt_packet.offset + i], 2);
                 int16_t img;
-                memcpy(&img, (char*)&buffer[vrt_packet.offset+i]+2, 2);
-                if (ch==1) {
-                    signal[ch][signal_pointer[ch]][REAL] = amplitude*mult*re;
-                    signal[ch][signal_pointer[ch]][IMAG] = amplitude*mult*img;
+                memcpy(&img, (char *)&buffer[vrt_packet.offset + i] + 2, 2);
+                if (ch == 1) {
+                    signal[ch][signal_pointer[ch]][REAL] = amplitude * mult * re;
+                    signal[ch][signal_pointer[ch]][IMAG] = amplitude * mult * img;
                 } else {
-                    signal[ch][signal_pointer[ch]][REAL] = mult*re;
-                    signal[ch][signal_pointer[ch]][IMAG] = mult*img;
+                    signal[ch][signal_pointer[ch]][REAL] = mult * re;
+                    signal[ch][signal_pointer[ch]][IMAG] = mult * img;
                 }
-                mult *= -1; // fftshift
+                mult *= -1;  // fftshift
 
                 signal_pointer[ch]++;
 
@@ -493,9 +494,9 @@ int main(int argc, char* argv[])
 
                     fftw_execute(plan[ch]);
 
-                    uint64_t seconds = vrt_packet.integer_seconds_timestamp;
+                    uint64_t seconds      = vrt_packet.integer_seconds_timestamp;
                     uint64_t frac_seconds = vrt_packet.fractional_seconds_timestamp;
-                    frac_seconds += (i+1)*1e12/vrt_context.sample_rate;
+                    frac_seconds += (i + 1) * 1e12 / vrt_context.sample_rate;
                     if (frac_seconds > 1e12) {
                         frac_seconds -= 1e12;
                         seconds++;
@@ -503,14 +504,13 @@ int main(int argc, char* argv[])
 
                     float sum_channels = 0;
                     for (uint32_t i = 0; i < num_bins; ++i) {
-                        float mag = sqrt(result[i][REAL] * result[i][REAL] +
-                                            result[i][IMAG] * result[i][IMAG]);
-                        data_block[ch][i][block_size+block_counter[ch]] = mag;
-                        mean_freq[ch][i] += mag/(float)block_size;
+                        float mag = sqrt(result[i][REAL] * result[i][REAL] + result[i][IMAG] * result[i][IMAG]);
+                        data_block[ch][i][block_size + block_counter[ch]] = mag;
+                        mean_freq[ch][i] += mag / (float)block_size;
                         sum_channels += mag;
                     }
 
-                    mean_time[ch][block_counter[ch]] = sum_channels/(float)num_bins;
+                    mean_time[ch][block_counter[ch]] = sum_channels / (float)num_bins;
 
                     block_counter[ch]++;
 
@@ -518,26 +518,26 @@ int main(int argc, char* argv[])
                         // mow the lawn!
                         memcpy(median_freq, mean_freq[ch], num_bins * sizeof(float));
                         memcpy(median_time, mean_time[ch], block_size * sizeof(float));
-                        sort(median_freq,num_bins);
-                        sort(median_time,block_size);
+                        sort(median_freq, num_bins);
+                        sort(median_time, block_size);
 
-                        float thresh_freq = f_threshold*median_freq[(num_bins+1)/2-1];
-                        float thresh_time = t_threshold*median_time[(block_size+1)/2-1];
+                        float thresh_freq = f_threshold * median_freq[(num_bins + 1) / 2 - 1];
+                        float thresh_time = t_threshold * median_time[(block_size + 1) / 2 - 1];
 
-                        float freq_med = median_freq[(num_bins+1)/2-1];
-                        float time_med = median_time[(block_size+1)/2-1];
+                        float freq_med = median_freq[(num_bins + 1) / 2 - 1];
+                        float time_med = median_time[(block_size + 1) / 2 - 1];
 
                         int clean = 0;
 
                         for (size_t chan = 0; chan < num_bins; chan++)
                             for (size_t block = 0; block < block_size; block++) {
-                                if ( mean_freq[ch][chan] > thresh_freq ) {
-                                    data_block[ch][chan][block_size+block] = freq_med;
+                                if (mean_freq[ch][chan] > thresh_freq) {
+                                    data_block[ch][chan][block_size + block] = freq_med;
                                     clean++;
                                     continue;
                                 }
-                                if ( mean_time[ch][block] > thresh_time) {
-                                    data_block[ch][chan][block_size+block] = time_med;
+                                if (mean_time[ch][block] > thresh_time) {
+                                    data_block[ch][chan][block_size + block] = time_med;
                                     clean++;
                                 }
                             }
@@ -545,14 +545,15 @@ int main(int argc, char* argv[])
                         // now what?
                         // dedisperse and aggregate
 
-                        for (size_t index = 0; index < block_size/time_integrations; index++) {
+                        for (size_t index = 0; index < block_size / time_integrations; index++) {
                             dedisp[ch][index] = 0;
                         }
 
-                        for(size_t chan=0; chan < num_bins; chan++) {
-                            for (size_t index = 0; index < block_size/time_integrations; index++) {
-                                for (size_t j=0; j<time_integrations; j++) {
-                                     dedisp[ch][index] += data_block[ch][chan][block_size+index*time_integrations+j+dispersion[chan]];
+                        for (size_t chan = 0; chan < num_bins; chan++) {
+                            for (size_t index = 0; index < block_size / time_integrations; index++) {
+                                for (size_t j = 0; j < time_integrations; j++) {
+                                    dedisp[ch][index] += data_block[ch][chan][block_size + index * time_integrations +
+                                                                              j + dispersion[chan]];
                                 }
                             }
                         }
@@ -561,80 +562,87 @@ int main(int argc, char* argv[])
                         // fwrite(dedisp,sizeof(float)*block_size/time_integrations,1,write_ptr);
 
                         float max_block = 0;
-                        mean_block[ch] = 0;
+                        mean_block[ch]  = 0;
 
-                        for (size_t index = 0; index < block_size/time_integrations; index++) {
+                        for (size_t index = 0; index < block_size / time_integrations; index++) {
                             // sum to avg
-                            dedisp[ch][index] /= num_bins*(block_size/time_integrations);
+                            dedisp[ch][index] /= num_bins * (block_size / time_integrations);
                             // mean of block
                             mean_block[ch] += dedisp[ch][index];
-                            if (dedisp[ch][index]>max_block)
+                            if (dedisp[ch][index] > max_block)
                                 max_block = dedisp[ch][index];
                         }
-                        mean_block[ch] = mean_block[ch]/(block_size/time_integrations);
+                        mean_block[ch] = mean_block[ch] / (block_size / time_integrations);
 
                         // if (!first_block) {
-                            for (size_t index = 0; index < block_size/time_integrations; index++) {
-                                plotbuffer[ch][seqno[ch] % buffer_size] = dedisp[ch][index];
-                                if (!gnuplot and !quiet) {
-                                    char message[512] = "";
-                                    zmq_msg_t msg;
-                                    if (channel_nums.size()==2) {
-                                        if (ch==1) {
-                                            if (sum) {
-                                                snprintf(message, 512, "%i %i %f\n",period_samples_int,(int)floor(fmod(seqno[ch],period_samples_float)), dedisp[0][index] + dedisp[1][index]);
-                                            } else {
-                                                snprintf(message, 512, "%i %i %f %f\n",period_samples_int,(int)floor(fmod(seqno[ch],period_samples_float)), dedisp[0][index], dedisp[1][index]);
-                                            }
+                        for (size_t index = 0; index < block_size / time_integrations; index++) {
+                            plotbuffer[ch][seqno[ch] % buffer_size] = dedisp[ch][index];
+                            if (!gnuplot and !quiet) {
+                                char message[512] = "";
+                                zmq_msg_t msg;
+                                if (channel_nums.size() == 2) {
+                                    if (ch == 1) {
+                                        if (sum) {
+                                            snprintf(message, 512, "%i %i %f\n", period_samples_int,
+                                                     (int)floor(fmod(seqno[ch], period_samples_float)),
+                                                     dedisp[0][index] + dedisp[1][index]);
+                                        } else {
+                                            snprintf(message, 512, "%i %i %f %f\n", period_samples_int,
+                                                     (int)floor(fmod(seqno[ch], period_samples_float)),
+                                                     dedisp[0][index], dedisp[1][index]);
                                         }
-                                    } else {
-                                        snprintf(message, 512, "%i %i %f\n",period_samples_int,(int)floor(fmod(seqno[ch],period_samples_float)), dedisp[ch][index]);
                                     }
-                                    if (strlen(message)>0) {
-                                        // stdout
-                                        if (!no_stdout)
-                                            printf("%s",message);
-                                        // ZMQ
-                                        if (zmq_pub) {
-                                            zmq_msg_init_size(&msg, strlen(message));
-                                            memcpy(zmq_msg_data(&msg), message, strlen(message));
-                                            zmq_msg_send(&msg, zmq_server, 0);
-                                            zmq_msg_close(&msg);
-                                        }
+                                } else {
+                                    snprintf(message, 512, "%i %i %f\n", period_samples_int,
+                                             (int)floor(fmod(seqno[ch], period_samples_float)), dedisp[ch][index]);
+                                }
+                                if (strlen(message) > 0) {
+                                    // stdout
+                                    if (!no_stdout)
+                                        printf("%s", message);
+                                    // ZMQ
+                                    if (zmq_pub) {
+                                        zmq_msg_init_size(&msg, strlen(message));
+                                        memcpy(zmq_msg_data(&msg), message, strlen(message));
+                                        zmq_msg_send(&msg, zmq_server, 0);
+                                        zmq_msg_close(&msg);
                                     }
                                 }
-                                if (audio){
-                                    if (channel_nums.size()==2) {
-                                        if (ch==1) {
-                                            if (sum) {
-                                                // write sum on single channel
-                                                int16_t sample = 32768.0*(dedisp[0][index]-mean_block[0])/mean_block[0] +
-                                                                 32768.0*(dedisp[1][index]-mean_block[1])/mean_block[1];
-                                                if (squelch and sample < 2*SQUELCH_THRESHOLD*32768.0)
-                                                    sample = 0;
-                                                fwrite(&sample, sizeof(sample), 1, audio_pipe);
-                                            } else {
-                                                // write 2 channels
-                                                int16_t sample = 32768.0*(dedisp[0][index]-mean_block[0])/mean_block[0];
-                                                if (squelch and sample < SQUELCH_THRESHOLD*32768.0)
-                                                    sample = 0;
-                                                fwrite(&sample, sizeof(sample), 1, audio_pipe);
-                                                sample = 32768.0*(dedisp[1][index]-mean_block[1])/mean_block[1];
-                                                if (squelch and sample < SQUELCH_THRESHOLD*32768.0)
-                                                    sample = 0;
-                                                fwrite(&sample, sizeof(sample), 1, audio_pipe);
-                                            }
-                                        }
-                                    } else {
-                                        // single channel
-                                        int16_t sample = 32768.0* (dedisp[ch][index]-mean_block[ch])/mean_block[ch];
-                                        if (squelch and sample < SQUELCH_THRESHOLD*32768.0)
-                                                    sample = 0;
-                                        fwrite(&sample, sizeof(sample), 1, audio_pipe);
-                                    }
-                                }
-                                seqno[ch]++;
                             }
+                            if (audio) {
+                                if (channel_nums.size() == 2) {
+                                    if (ch == 1) {
+                                        if (sum) {
+                                            // write sum on single channel
+                                            int16_t sample =
+                                                32768.0 * (dedisp[0][index] - mean_block[0]) / mean_block[0] +
+                                                32768.0 * (dedisp[1][index] - mean_block[1]) / mean_block[1];
+                                            if (squelch and sample < 2 * SQUELCH_THRESHOLD * 32768.0)
+                                                sample = 0;
+                                            fwrite(&sample, sizeof(sample), 1, audio_pipe);
+                                        } else {
+                                            // write 2 channels
+                                            int16_t sample =
+                                                32768.0 * (dedisp[0][index] - mean_block[0]) / mean_block[0];
+                                            if (squelch and sample < SQUELCH_THRESHOLD * 32768.0)
+                                                sample = 0;
+                                            fwrite(&sample, sizeof(sample), 1, audio_pipe);
+                                            sample = 32768.0 * (dedisp[1][index] - mean_block[1]) / mean_block[1];
+                                            if (squelch and sample < SQUELCH_THRESHOLD * 32768.0)
+                                                sample = 0;
+                                            fwrite(&sample, sizeof(sample), 1, audio_pipe);
+                                        }
+                                    }
+                                } else {
+                                    // single channel
+                                    int16_t sample = 32768.0 * (dedisp[ch][index] - mean_block[ch]) / mean_block[ch];
+                                    if (squelch and sample < SQUELCH_THRESHOLD * 32768.0)
+                                        sample = 0;
+                                    fwrite(&sample, sizeof(sample), 1, audio_pipe);
+                                }
+                            }
+                            seqno[ch]++;
+                        }
                         // }
                         // first_block = false;
 
@@ -643,51 +651,55 @@ int main(int argc, char* argv[])
                         fflush(stdout);
 
                         // copy current data block to first position (for dedispersion of the next block)
-                        for(size_t i=0; i < num_bins; i++) {
-                            memcpy(&data_block[ch][i][0], &data_block[ch][i][block_size], sizeof(float)*block_size);
+                        for (size_t i = 0; i < num_bins; i++) {
+                            memcpy(&data_block[ch][i][0], &data_block[ch][i][block_size], sizeof(float) * block_size);
                         }
 
                         // gnuplot
                         if (gnuplot) {
 
                             float mean_plot_buffer = 0;
-                            for (i = 0; i< buffer_size; i++) {
+                            for (i = 0; i < buffer_size; i++) {
                                 mean_plot_buffer += plotbuffer[ch][i];
                             }
                             mean_plot_buffer /= buffer_size;
 
-                            float time_per_sample = vrt_context.sample_rate/(num_bins*time_integrations);
+                            float time_per_sample = vrt_context.sample_rate / (num_bins * time_integrations);
 
-                            if (channel_nums.size()==2) {
+                            if (channel_nums.size() == 2) {
                                 if (seqno[0] == seqno[1]) {
-                                    printf("set xrange [%.2lf:%.2lf];\n", seqno[0]/time_per_sample, (seqno[0] + buffer_size)/time_per_sample);
-                                    printf("set yrange [%.2lf:%.2lf];\n", mean_plot_buffer*0.97, mean_plot_buffer*1.5);
+                                    printf("set xrange [%.2lf:%.2lf];\n", seqno[0] / time_per_sample,
+                                           (seqno[0] + buffer_size) / time_per_sample);
+                                    printf("set yrange [%.2lf:%.2lf];\n", mean_plot_buffer * 0.97,
+                                           mean_plot_buffer * 1.5);
                                     printf("plot '-' u 1:2 notitle w l, '-' u 1:3 notitle w l\n");
-                                    for (i = 0; i< buffer_size; i++) {
-                                        printf("%lf\t%lf\t%lf\n",(seqno[0]+i)/time_per_sample, plotbuffer[0][(seqno[0]+i)%buffer_size], plotbuffer[1][(seqno[1]+i)%buffer_size] );
+                                    for (i = 0; i < buffer_size; i++) {
+                                        printf("%lf\t%lf\t%lf\n", (seqno[0] + i) / time_per_sample,
+                                               plotbuffer[0][(seqno[0] + i) % buffer_size],
+                                               plotbuffer[1][(seqno[1] + i) % buffer_size]);
                                     }
                                     printf("e\n");
                                 }
                             } else {
-                                printf("set xrange [%.2lf:%.2lf];\n",seqno[ch]/time_per_sample, (seqno[ch] + buffer_size)/time_per_sample);
-                                printf("set yrange [%.2lf:%.2lf];\n", mean_plot_buffer*0.97, mean_plot_buffer*1.5);
+                                printf("set xrange [%.2lf:%.2lf];\n", seqno[ch] / time_per_sample,
+                                       (seqno[ch] + buffer_size) / time_per_sample);
+                                printf("set yrange [%.2lf:%.2lf];\n", mean_plot_buffer * 0.97, mean_plot_buffer * 1.5);
                                 printf("plot '-' u 1:2 notitle w l\n");
-                                for (i = 0; i< buffer_size; i++)
-                                    printf("%lf\t%lf\n",(seqno[ch]+i)/time_per_sample, plotbuffer[ch][(seqno[ch]+i)%buffer_size]);
+                                for (i = 0; i < buffer_size; i++)
+                                    printf("%lf\t%lf\n", (seqno[ch] + i) / time_per_sample,
+                                           plotbuffer[ch][(seqno[ch] + i) % buffer_size]);
                                 printf("e\n");
                             }
                         }
 
                         // clean-up
-                        memset(mean_freq[ch], 0 , num_bins * sizeof(float));
+                        memset(mean_freq[ch], 0, num_bins * sizeof(float));
                         block_counter[ch] = 0;
                     }
-
                 }
             }
 
             num_total_samps += vrt_packet.num_rx_samps;
-
         }
 
         if (progress) {
@@ -695,32 +707,30 @@ int main(int argc, char* argv[])
                 last_update_samps += vrt_packet.num_rx_samps;
             const auto time_since_last_update = now - last_update;
             if (time_since_last_update > std::chrono::seconds(1)) {
-                const double time_since_last_update_s =
-                    std::chrono::duration<double>(time_since_last_update).count();
-                const double rate = double(last_update_samps) / time_since_last_update_s;
+                const double time_since_last_update_s = std::chrono::duration<double>(time_since_last_update).count();
+                const double rate                     = double(last_update_samps) / time_since_last_update_s;
                 std::cout << "\t" << (rate / 1e6) << " Msps, ";
 
                 last_update_samps = 0;
                 last_update       = now;
 
-                float sum_i = 0;
+                float sum_i     = 0;
                 uint32_t clip_i = 0;
 
                 double datatype_max = 32768.;
 
-                for (int i=0; i<vrt_packet.num_rx_samps; i++ ) {
-                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset+i]);
+                for (int i = 0; i < vrt_packet.num_rx_samps; i++) {
+                    auto sample_i = get_abs_val((std::complex<int16_t>)buffer[vrt_packet.offset + i]);
                     sum_i += sample_i;
-                    if (sample_i > datatype_max*0.99)
+                    if (sample_i > datatype_max * 0.99)
                         clip_i++;
                 }
-                sum_i = sum_i/vrt_packet.num_rx_samps;
-                std::cout << boost::format("%.0f") % (100.0*log2(sum_i)/log2(datatype_max)) << "% I (";
-                std::cout << boost::format("%.0f") % ceil(log2(sum_i)+1) << " of ";
-                std::cout << (int)ceil(log2(datatype_max)+1) << " bits), ";
-                std::cout << "" << boost::format("%.0f") % (100.0*clip_i/vrt_packet.num_rx_samps) << "% I clip, ";
+                sum_i = sum_i / vrt_packet.num_rx_samps;
+                std::cout << boost::format("%.0f") % (100.0 * log2(sum_i) / log2(datatype_max)) << "% I (";
+                std::cout << boost::format("%.0f") % ceil(log2(sum_i) + 1) << " of ";
+                std::cout << (int)ceil(log2(datatype_max) + 1) << " bits), ";
+                std::cout << "" << boost::format("%.0f") % (100.0 * clip_i / vrt_packet.num_rx_samps) << "% I clip, ";
                 std::cout << std::endl;
-
             }
         }
     }
@@ -731,5 +741,4 @@ int main(int argc, char* argv[])
     zmq_ctx_destroy(context);
 
     return 0;
-
 }

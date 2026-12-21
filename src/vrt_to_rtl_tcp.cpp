@@ -52,59 +52,59 @@
 #define SOCKET_ERROR -1
 
 enum RTL_TCP_COMMANDS {
-    SET_FREQUENCY             = 0x01,   /* sets frequency - amending hi word of SET_FREQ_HI32 if present */
-    SET_FREQ_HI32             = 0x56,   /* in addition to SET_FREQUENCY */
-    SET_SAMPLE_RATE           = 0x02,
-    SET_GAIN_MODE             = 0x03,
-    SET_GAIN                  = 0x04,
-    SET_FREQUENCY_CORRECTION  = 0x05,
-    SET_IF_STAGE              = 0x06,
-    SET_TEST_MODE             = 0x07,
-    SET_AGC_MODE              = 0x08,
-    SET_DIRECT_SAMPLING       = 0x09,
-    SET_OFFSET_TUNING         = 0x0A,
-    SET_RTL_CRYSTAL           = 0x0B,
-    SET_TUNER_CRYSTAL         = 0x0C,
-    SET_TUNER_GAIN_BY_INDEX   = 0x0D,
+    SET_FREQUENCY            = 0x01, /* sets frequency - amending hi word of SET_FREQ_HI32 if present */
+    SET_FREQ_HI32            = 0x56, /* in addition to SET_FREQUENCY */
+    SET_SAMPLE_RATE          = 0x02,
+    SET_GAIN_MODE            = 0x03,
+    SET_GAIN                 = 0x04,
+    SET_FREQUENCY_CORRECTION = 0x05,
+    SET_IF_STAGE             = 0x06,
+    SET_TEST_MODE            = 0x07,
+    SET_AGC_MODE             = 0x08,
+    SET_DIRECT_SAMPLING      = 0x09,
+    SET_OFFSET_TUNING        = 0x0A,
+    SET_RTL_CRYSTAL          = 0x0B,
+    SET_TUNER_CRYSTAL        = 0x0C,
+    SET_TUNER_GAIN_BY_INDEX  = 0x0D,
 #if 1
     /* development branch since 2018-10-03 */
-    SET_BIAS_TEE              = 0x0E,
-    SET_TUNER_BANDWIDTH       = 0x40,
+    SET_BIAS_TEE        = 0x0E,
+    SET_TUNER_BANDWIDTH = 0x40,
 #else
     /* prev code - used in ExtIO - to build compatible rtl_tcp.exe */
-    SET_TUNER_BANDWIDTH       = 0x0E,
-    SET_BIAS_TEE              = 0x0F
+    SET_TUNER_BANDWIDTH = 0x0E,
+    SET_BIAS_TEE        = 0x0F
 #endif
-    UDP_ESTABLISH             = 0x41,
-    UDP_TERMINATE             = 0x42,
-    SET_I2C_TUNER_REGISTER    = 0x43,   /* for experiments: 32 bit data word:
+    UDP_ESTABLISH          = 0x41,
+    UDP_TERMINATE          = 0x42,
+    SET_I2C_TUNER_REGISTER = 0x43, /* for experiments: 32 bit data word:
                                          * 31 .. 20: register (12 bits)
                                          * 19 .. 12: mask (8 bits)
                                          * 11 ..  0: data (12 bits) */
-    SET_I2C_TUNER_OVERRIDE    = 0x44,   /* encoding as with SET_I2C_TUNER_REGISTER
+    SET_I2C_TUNER_OVERRIDE = 0x44, /* encoding as with SET_I2C_TUNER_REGISTER
                                          * data (bits 11 .. 0) > 255 removes override */
-    SET_TUNER_BW_IF_CENTER    = 0x45,   /* freq from SET_FREQUENCY stays in center;
+    SET_TUNER_BW_IF_CENTER = 0x45, /* freq from SET_FREQUENCY stays in center;
                                          * the bandwidth (from SET_TUNER_BANDWIDTH)
                                          * is set to be centered at given IF frequency */
-    SET_TUNER_IF_MODE         = 0x46,   /* set tuner IF mode - or gain */
-    SET_SIDEBAND              = 0x47,   /* Mixer Sideband for R820T */
-    REPORT_I2C_REGS           = 0x48,   /* perodically report I2C registers
+    SET_TUNER_IF_MODE      = 0x46, /* set tuner IF mode - or gain */
+    SET_SIDEBAND           = 0x47, /* Mixer Sideband for R820T */
+    REPORT_I2C_REGS        = 0x48, /* perodically report I2C registers
                                          * - if reverse channel is enabled */
 
-    GPIO_SET_OUTPUT_MODE      = 0x49,   /* rtlsdr_set_gpio_output() */
-    GPIO_SET_INPUT_MODE       = 0x50,   /* rtlsdr_set_gpio_input() */
-    GPIO_GET_IO_STATUS        = 0x51,   /* rtlsdr_set_gpio_status() */
-    GPIO_WRITE_PIN            = 0x52,   /* rtlsdr_set_gpio_output() and rtlsdr_set_gpio_bit() */
-    GPIO_READ_PIN             = 0x53,   /* rtlsdr_get_gpio_bit() */
-    GPIO_GET_BYTE             = 0x54,   /* rtlsdr_get_gpio_byte() */
+    GPIO_SET_OUTPUT_MODE = 0x49,   /* rtlsdr_set_gpio_output() */
+    GPIO_SET_INPUT_MODE  = 0x50,   /* rtlsdr_set_gpio_input() */
+    GPIO_GET_IO_STATUS   = 0x51,   /* rtlsdr_set_gpio_status() */
+    GPIO_WRITE_PIN       = 0x52,   /* rtlsdr_set_gpio_output() and rtlsdr_set_gpio_bit() */
+    GPIO_READ_PIN        = 0x53,   /* rtlsdr_get_gpio_bit() */
+    GPIO_GET_BYTE        = 0x54,   /* rtlsdr_get_gpio_byte() */
 
-    IS_TUNER_PLL_LOCKED       = 0x55,   /* rtlsdr_is_tuner_PLL_locked() */
+    IS_TUNER_PLL_LOCKED = 0x55,    /* rtlsdr_is_tuner_PLL_locked() */
 
     /* SET_FREQ_HI32          = 0x56,    * rtlsdr_set_center_freq64() */
 };
 
 #include "vrt-tools.h"
-#include "vrt-rx-queue.h" // vrt_rx_print_progress()
+#include "vrt-rx-queue.h"  // vrt_rx_print_progress()
 
 namespace po = boost::program_options;
 
@@ -119,11 +119,9 @@ namespace po = boost::program_options;
 
 // Gains of the R820T in tenths of a dB, for SET_TUNER_GAIN_BY_INDEX. We
 // announce this tuner to the client, so this is the table it selects from.
-static const int r820t_gains[] = { 0, 9, 14, 27, 37, 77, 87, 125, 144, 157,
-                                   166, 197, 207, 229, 254, 280, 297, 328,
-                                   338, 364, 372, 386, 402, 421, 434, 439,
-                                   445, 480, 496 };
-#define R820T_GAIN_COUNT ((int)(sizeof(r820t_gains)/sizeof(r820t_gains[0])))
+static const int r820t_gains[] = {0,   9,   14,  27,  37,  77,  87,  125, 144, 157, 166, 197, 207, 229, 254,
+                                  280, 297, 328, 338, 364, 372, 386, 402, 421, 434, 439, 445, 480, 496};
+#define R820T_GAIN_COUNT ((int)(sizeof(r820t_gains) / sizeof(r820t_gains[0])))
 
 // The client gain is applied in software, keep it within sane limits.
 #define MAX_CLIENT_GAIN_DB (100.0)
@@ -133,7 +131,6 @@ typedef struct { /* structure size must be multiple of 2 bytes */
     uint32_t tuner_type;
     uint32_t tuner_gain_count;
 } dongle_info_t;
-
 
 static volatile sig_atomic_t stop_signal_called = 0;
 void sig_int_handler(int)
@@ -150,7 +147,7 @@ struct dither_rng {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        return (float)(state >> 40) * (1.0f/16777216.0f); // 24 bits
+        return (float)(state >> 40) * (1.0f / 16777216.0f);  // 24 bits
     }
 };
 
@@ -161,7 +158,7 @@ struct dither_rng {
  * dither is a random value with a triangular distribution between -1 and 1,
  * or 0 for no dither. With it the 8 bit values average to the scaled sample
  * plus 127.5 exactly, for every sample value and every factor. */
-inline uint8_t to_rtl_u8(int16_t sample, float factor, float dither, bool* clipped)
+inline uint8_t to_rtl_u8(int16_t sample, float factor, float dither, bool *clipped)
 {
     const float value = std::floor((float)sample * factor + dither) + 128.0f;
 
@@ -177,15 +174,15 @@ inline uint8_t to_rtl_u8(int16_t sample, float factor, float dither, bool* clipp
 }
 
 /* Open the socket the rtl_tcp clients connect to. Returns -1 on failure. */
-static int open_listen_socket(const std::string& address, uint16_t port)
+static int open_listen_socket(const std::string &address, uint16_t port)
 {
     struct sockaddr_in local;
-    struct linger ling = {1,0};
-    int r = 1;
+    struct linger ling = {1, 0};
+    int r              = 1;
 
     memset(&local, 0, sizeof(local));
     local.sin_family = AF_INET;
-    local.sin_port = htons(port);
+    local.sin_port   = htons(port);
     if (inet_pton(AF_INET, address.c_str(), &local.sin_addr) != 1) {
         fprintf(stderr, "Invalid RTL-TCP address: %s\n", address.c_str());
         return -1;
@@ -215,7 +212,7 @@ static int open_listen_socket(const std::string& address, uint16_t port)
     return listensocket;
 }
 
-int main(int argc, char* argv[])
+int main(int argc, char *argv[])
 {
 
     // variables to be set by po
@@ -277,13 +274,13 @@ int main(int argc, char* argv[])
     if (vm.count("port") > 0) {
         main_port = port;
     } else {
-        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS*instance;
+        main_port = DEFAULT_MAIN_PORT + MAX_CHANNELS * instance;
     }
     if (vm.count("control-port") == 0) {
         ctrl_port = main_port + (DEFAULT_CONTROL_PORT - DEFAULT_MAIN_PORT);
     }
 
-    if (not (scale > 0.0f) or not std::isfinite(scale)) {
+    if (not(scale > 0.0f) or not std::isfinite(scale)) {
         fprintf(stderr, "argument error: scale must be larger than 0\n");
         return EXIT_FAILURE;
     }
@@ -302,7 +299,7 @@ int main(int argc, char* argv[])
     int r;
     fd_set readfds;
     socklen_t rlen;
-    struct timeval tv = {1,0};
+    struct timeval tv = {1, 0};
     struct sockaddr_in remote;
 
     dongle_info_t dongle_info;
@@ -316,11 +313,11 @@ int main(int argc, char* argv[])
 
     // Vita49 and ZMQ control. The socket is connected here, well before the
     // first client can send a command.
-    void* control = NULL;
+    void *control = NULL;
     struct vrt_packet pc;
 
     if (ctrl) {
-        control = zmq_socket(context, ZMQ_PUB);
+        control       = zmq_socket(context, ZMQ_PUB);
         int linger_ms = 0;
         zmq_setsockopt(control, ZMQ_LINGER, &linger_ms, sizeof linger_ms);
         std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(ctrl_port);
@@ -337,19 +334,19 @@ int main(int argc, char* argv[])
 
         pc.fields.stream_id = 1 << channel;
 
-        pc.if_context.has.bandwidth   = false;
-        pc.if_context.has.sample_rate = false;
-        pc.if_context.has.reference_point_identifier = true;
-        pc.if_context.has.if_reference_frequency = false;
-        pc.if_context.has.rf_reference_frequency = false;
-        pc.if_context.has.if_band_offset = false;
-        pc.if_context.has.reference_level = false;
-        pc.if_context.has.gain = false;
-        pc.if_context.has.timestamp_adjustment = false;
-        pc.if_context.has.timestamp_calibration_time = false;
-        pc.if_context.has.state_and_event_indicators = true;
-        pc.if_context.has.data_packet_payload_format = true;
-        pc.if_context.state_and_event_indicators.has.reference_lock = false;
+        pc.if_context.has.bandwidth                                  = false;
+        pc.if_context.has.sample_rate                                = false;
+        pc.if_context.has.reference_point_identifier                 = true;
+        pc.if_context.has.if_reference_frequency                     = false;
+        pc.if_context.has.rf_reference_frequency                     = false;
+        pc.if_context.has.if_band_offset                             = false;
+        pc.if_context.has.reference_level                            = false;
+        pc.if_context.has.gain                                       = false;
+        pc.if_context.has.timestamp_adjustment                       = false;
+        pc.if_context.has.timestamp_calibration_time                 = false;
+        pc.if_context.has.state_and_event_indicators                 = true;
+        pc.if_context.has.data_packet_payload_format                 = true;
+        pc.if_context.state_and_event_indicators.has.reference_lock  = false;
         pc.if_context.state_and_event_indicators.has.calibrated_time = false;
     }
 
@@ -365,22 +362,22 @@ int main(int argc, char* argv[])
 
         printf("listening...\n");
         printf("Use the device argument 'rtl_tcp=%s:%d' in OsmoSDR "
-                   "(gr-osmosdr) source\n"
-                   "to receive samples and set "
-                   "vrt_to_rtl_tcp parameters (frequency, gain, ...).\n",
-                   rtl_address.c_str(), rtl_port);
+               "(gr-osmosdr) source\n"
+               "to receive samples and set "
+               "vrt_to_rtl_tcp parameters (frequency, gain, ...).\n",
+               rtl_address.c_str(), rtl_port);
 
         SOCKET s = -1;
 
         while (not stop_signal_called) {
             FD_ZERO(&readfds);
             FD_SET(listensocket, &readfds);
-            tv.tv_sec = 1;
+            tv.tv_sec  = 1;
             tv.tv_usec = 0;
-            r = select(listensocket+1, &readfds, NULL, NULL, &tv);
+            r          = select(listensocket + 1, &readfds, NULL, NULL, &tv);
             if (r > 0) {
                 rlen = sizeof(remote);
-                s = accept(listensocket,(struct sockaddr *)&remote, &rlen);
+                s    = accept(listensocket, (struct sockaddr *)&remote, &rlen);
                 if (s >= 0)
                     break;
                 if (errno != EINTR and errno != ECONNABORTED and errno != EAGAIN)
@@ -415,7 +412,7 @@ int main(int argc, char* argv[])
         // 1 = E4000
         // 5 = RTLSDR_TUNER_R820T
         // 6 = RTLSDR_TUNER_R828D
-        dongle_info.tuner_type = htonl(5);
+        dongle_info.tuner_type       = htonl(5);
         dongle_info.tuner_gain_count = htonl(R820T_GAIN_COUNT);
 
         r = send(s, (const char *)&dongle_info, sizeof(dongle_info), SEND_FLAGS);
@@ -428,13 +425,13 @@ int main(int argc, char* argv[])
         packet_type vrt_packet = {};
         vrt_packet.first_frame = true;
 
-        vrt_packet.channel_filt = 1<<channel;
+        vrt_packet.channel_filt = 1 << channel;
 
         // ZMQ. Subscribe only now, so that the client gets current samples.
-        void *subscriber = zmq_socket(context, ZMQ_SUB);
-        int rc = zmq_setsockopt (subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
+        void *subscriber           = zmq_socket(context, ZMQ_SUB);
+        int rc                     = zmq_setsockopt(subscriber, ZMQ_RCVHWM, &hwm, sizeof hwm);
         std::string connect_string = "tcp://" + zmq_address + ":" + std::to_string(main_port);
-        rc = zmq_connect(subscriber, connect_string.c_str());
+        rc                         = zmq_connect(subscriber, connect_string.c_str());
         if (rc != 0) {
             fprintf(stderr, "Failed to connect to %s: %s\n", connect_string.c_str(), zmq_strerror(zmq_errno()));
             zmq_close(subscriber);
@@ -445,7 +442,7 @@ int main(int argc, char* argv[])
 
         // time keeping
         auto start_time = std::chrono::steady_clock::now();
-        auto stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+        auto stop_time  = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
 
         // The packet that is being sent to the client, and how far we got.
         // Only whole packets are ever sent, so I and Q cannot swap.
@@ -459,34 +456,34 @@ int main(int argc, char* argv[])
         unsigned long long last_update_samps = 0;
         std::vector<int16_t> progress_samps;
 
-        bool first_frame = true;
-        bool int_second = int_second_option;
+        bool first_frame                           = true;
+        bool int_second                            = int_second_option;
         uint64_t last_fractional_seconds_timestamp = 0;
 
         // set to true to process data before context
         bool start_rx = false;
 
         // Commands of the client, which may arrive in pieces
-        uint8_t cmd_buffer[64*RTL_TCP_COMMAND_SIZE];
-        size_t cmd_len = 0;
+        uint8_t cmd_buffer[64 * RTL_TCP_COMMAND_SIZE];
+        size_t cmd_len  = 0;
         uint32_t freqhi = 0;
 
         // The 8 bit samples are the 16 bit samples divided by scale, times
         // the gain that the client asks for.
-        bool manual_gain = true;
+        bool manual_gain      = true;
         double client_gain_db = 0;
-        float factor = 1.0f/scale;
+        float factor          = 1.0f / scale;
 
         auto update_factor = [&]() {
             const double gain_db = manual_gain ? client_gain_db : 0.0;
-            factor = (float)(pow(10.0, gain_db/20.0)/scale);
-            printf("gain %.1f dB: 8 bit full scale is %.1f dBFS of the VRT stream\n",
-                gain_db, -20.0*log10((double)factor*256.0));
+            factor               = (float)(pow(10.0, gain_db / 20.0) / scale);
+            printf("gain %.1f dB: 8 bit full scale is %.1f dBFS of the VRT stream\n", gain_db,
+                   -20.0 * log10((double)factor * 256.0));
         };
 
         auto set_client_gain = [&](double gain_db) {
             client_gain_db = std::max(-MAX_CLIENT_GAIN_DB, std::min(MAX_CLIENT_GAIN_DB, gain_db));
-            manual_gain = true;
+            manual_gain    = true;
             update_factor();
         };
 
@@ -494,7 +491,7 @@ int main(int argc, char* argv[])
         // random numbers. That has a triangular distribution, and a spectrum
         // that is empty at the centre of the band and rises to the edges.
         dither_rng rng;
-        float dither_last_re = rng.next();
+        float dither_last_re  = rng.next();
         float dither_last_img = rng.next();
 
         // Samples that did not make it to the client, or not unharmed
@@ -507,46 +504,39 @@ int main(int argc, char* argv[])
                 uint64_t freq64 = ((uint64_t)freqhi << 32) | (uint64_t)param;
                 printf("set freq %f MHz\n", freq64 * 1E-6);
                 if (ctrl) {
-                    const struct vrt_time_ps time_now = vrt_time_now();
-                    pc.fields.integer_seconds_timestamp = time_now.seconds;
+                    const struct vrt_time_ps time_now      = vrt_time_now();
+                    pc.fields.integer_seconds_timestamp    = time_now.seconds;
                     pc.fields.fractional_seconds_timestamp = time_now.frac_ps;
 
                     pc.if_context.has.rf_reference_frequency = true;
-                    pc.if_context.rf_reference_frequency = freq64;
+                    pc.if_context.rf_reference_frequency     = freq64;
 
                     uint32_t ctrl_buffer[VRT_DATA_PACKET_SIZE];
                     pc.header.packet_count = vrt_next_context_count(pc.fields.stream_id);
-                    int32_t rv = vrt_write_packet(&pc, ctrl_buffer, VRT_DATA_PACKET_SIZE, true);
+                    int32_t rv             = vrt_write_packet(&pc, ctrl_buffer, VRT_DATA_PACKET_SIZE, true);
                     if (rv < 0) {
                         fprintf(stderr, "Failed to write packet: %s\n", vrt_string_error(rv));
                     } else
-                        zmq_send (control, ctrl_buffer, rv*4, ZMQ_DONTWAIT);
+                        zmq_send(control, ctrl_buffer, rv * 4, ZMQ_DONTWAIT);
                 }
-            }
-            else if (command == SET_FREQ_HI32) {
+            } else if (command == SET_FREQ_HI32) {
                 freqhi = param;
-            }
-            else if (command == SET_GAIN) {
+            } else if (command == SET_GAIN) {
                 // in tenths of a dB
-                set_client_gain((int32_t)param/10.0);
-            }
-            else if (command == SET_TUNER_GAIN_BY_INDEX) {
-                const int index = std::max(0, std::min(R820T_GAIN_COUNT-1, (int)(int32_t)param));
-                set_client_gain(r820t_gains[index]/10.0);
-            }
-            else if (command == SET_GAIN_MODE) {
+                set_client_gain((int32_t)param / 10.0);
+            } else if (command == SET_TUNER_GAIN_BY_INDEX) {
+                const int index = std::max(0, std::min(R820T_GAIN_COUNT - 1, (int)(int32_t)param));
+                set_client_gain(r820t_gains[index] / 10.0);
+            } else if (command == SET_GAIN_MODE) {
                 // 1 is manual gain. Automatic gain is the plain scale here.
                 manual_gain = (param != 0);
                 printf("set gain mode %s\n", manual_gain ? "manual" : "auto");
                 update_factor();
-            }
-            else if (command == SET_IF_STAGE) {
-                printf("ignoring IF stage %d gain %.1f dB\n", (int32_t)param >> 16, ((short)(param & 0xffff))/10.0);
-            }
-            else if (command == SET_SAMPLE_RATE) {
+            } else if (command == SET_IF_STAGE) {
+                printf("ignoring IF stage %d gain %.1f dB\n", (int32_t)param >> 16, ((short)(param & 0xffff)) / 10.0);
+            } else if (command == SET_SAMPLE_RATE) {
                 printf("ignoring sample rate %u Hz, the rate is that of the VRT stream\n", param);
-            }
-            else {
+            } else {
                 printf("ignoring command 0x%02x (parameter %u)\n", command, param);
             }
         };
@@ -555,8 +545,8 @@ int main(int argc, char* argv[])
            takes it. Returns false when the connection is lost. */
         auto send_pending = [&]() {
             while (rtl_sent < rtlbuffer.size()) {
-                const ssize_t sent = send(s, (const char*)rtlbuffer.data() + rtl_sent,
-                    rtlbuffer.size() - rtl_sent, SEND_FLAGS);
+                const ssize_t sent =
+                    send(s, (const char *)rtlbuffer.data() + rtl_sent, rtlbuffer.size() - rtl_sent, SEND_FLAGS);
                 if (sent > 0)
                     rtl_sent += sent;
                 else if (sent < 0 and errno == EINTR)
@@ -569,16 +559,15 @@ int main(int argc, char* argv[])
             return true;
         };
 
-        while (not stop_signal_called
-               and (num_requested_samples > num_total_samps or num_requested_samples == 0)
-               and (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
+        while (not stop_signal_called and (num_requested_samples > num_total_samps or num_requested_samples == 0) and
+               (total_time == 0.0 or std::chrono::steady_clock::now() <= stop_time)) {
 
             // Wait for a VRT packet, a command of the client, or room to send
             // the rest of a packet.
             const bool send_waiting = rtl_sent < rtlbuffer.size();
             zmq_pollitem_t items[2];
-            items[0] = { subscriber, 0, ZMQ_POLLIN, 0 };
-            items[1] = { NULL, s, (short)(ZMQ_POLLIN | (send_waiting ? ZMQ_POLLOUT : 0)), 0 };
+            items[0] = {subscriber, 0, ZMQ_POLLIN, 0};
+            items[1] = {NULL, s, (short)(ZMQ_POLLIN | (send_waiting ? ZMQ_POLLOUT : 0)), 0};
 
             if (zmq_poll(items, 2, 100) < 0) {
                 if (zmq_errno() == EINTR)
@@ -591,7 +580,7 @@ int main(int argc, char* argv[])
 
             // Commands of the client
             if (items[1].revents & (ZMQ_POLLIN | ZMQ_POLLERR)) {
-                const ssize_t received = recv(s, (char*)cmd_buffer + cmd_len, sizeof(cmd_buffer) - cmd_len, 0);
+                const ssize_t received = recv(s, (char *)cmd_buffer + cmd_len, sizeof(cmd_buffer) - cmd_len, 0);
                 if (received == 0) {
                     printf("client disconnected\n");
                     break;
@@ -620,32 +609,31 @@ int main(int argc, char* argv[])
             }
 
             // Report samples that were lost or clipped, at most once a second.
-            if ((dropped_samps != dropped_reported or clipped_samps != clipped_reported)
-                    and now - last_warning > std::chrono::seconds(1)) {
+            if ((dropped_samps != dropped_reported or clipped_samps != clipped_reported) and
+                now - last_warning > std::chrono::seconds(1)) {
                 if (dropped_samps != dropped_reported)
                     fprintf(stderr, "Warning: the client is too slow, dropped %llu samples (%llu in total).\n",
-                        (unsigned long long)(dropped_samps - dropped_reported),
-                        (unsigned long long)dropped_samps);
+                            (unsigned long long)(dropped_samps - dropped_reported), (unsigned long long)dropped_samps);
                 if (clipped_samps != clipped_reported)
                     fprintf(stderr, "Warning: %llu samples clipped in the 8 bit conversion, reduce the gain.\n",
-                        (unsigned long long)(clipped_samps - clipped_reported));
+                            (unsigned long long)(clipped_samps - clipped_reported));
                 dropped_reported = dropped_samps;
                 clipped_reported = clipped_samps;
-                last_warning = now;
+                last_warning     = now;
             }
 
-            if (not (items[0].revents & ZMQ_POLLIN))
+            if (not(items[0].revents & ZMQ_POLLIN))
                 continue;
 
-            const size_t buffer_bytes = buffer.size()*sizeof(uint32_t);
-            const int len = zmq_recv(subscriber, buffer.data(), buffer_bytes, ZMQ_DONTWAIT);
+            const size_t buffer_bytes = buffer.size() * sizeof(uint32_t);
+            const int len             = zmq_recv(subscriber, buffer.data(), buffer_bytes, ZMQ_DONTWAIT);
             if (len < 0)
                 continue;
             if ((size_t)len > buffer_bytes) {
                 fprintf(stderr, "VRT packet of %d bytes is too large, skipped\n", len);
                 continue;
             }
-            const uint32_t len_words = len/sizeof(uint32_t);
+            const uint32_t len_words = len / sizeof(uint32_t);
 
             if (not vrt_process(buffer.data(), len_words, &vrt_context, &vrt_packet)) {
                 printf("Not a Vita49 packet?\n");
@@ -673,14 +661,14 @@ int main(int argc, char* argv[])
 
                 if (int_second) {
                     // check if fractional second has wrapped
-                    if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp ) {
-                            last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
-                            continue;
+                    if (vrt_packet.fractional_seconds_timestamp > last_fractional_seconds_timestamp) {
+                        last_fractional_seconds_timestamp = vrt_packet.fractional_seconds_timestamp;
+                        continue;
                     } else {
-                        int_second = false;
+                        int_second  = false;
                         last_update = now;
-                        start_time = now;
-                        stop_time = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
+                        start_time  = now;
+                        stop_time   = start_time + std::chrono::milliseconds(int64_t(1000 * total_time));
                     }
                 }
 
@@ -692,29 +680,29 @@ int main(int argc, char* argv[])
                     // this one, so that we do not fall behind the stream.
                     dropped_samps += vrt_packet.num_rx_samps;
                 } else {
-                    rtlbuffer.resize(2*(size_t)vrt_packet.num_rx_samps);
+                    rtlbuffer.resize(2 * (size_t)vrt_packet.num_rx_samps);
                     rtl_sent = 0;
 
                     for (uint32_t i = 0; i < vrt_packet.num_rx_samps; i++) {
 
                         int16_t re;
-                        memcpy(&re, (char*)&buffer[vrt_packet.offset+i], 2);
+                        memcpy(&re, (char *)&buffer[vrt_packet.offset + i], 2);
                         int16_t img;
-                        memcpy(&img, (char*)&buffer[vrt_packet.offset+i]+2, 2);
+                        memcpy(&img, (char *)&buffer[vrt_packet.offset + i] + 2, 2);
 
                         float dither_re = 0.0f, dither_img = 0.0f;
                         if (dither) {
-                            const float random_re = rng.next();
+                            const float random_re  = rng.next();
                             const float random_img = rng.next();
-                            dither_re = random_re - dither_last_re;
-                            dither_img = random_img - dither_last_img;
-                            dither_last_re = random_re;
-                            dither_last_img = random_img;
+                            dither_re              = random_re - dither_last_re;
+                            dither_img             = random_img - dither_last_img;
+                            dither_last_re         = random_re;
+                            dither_last_img        = random_img;
                         }
 
-                        bool clipped = false;
-                        rtlbuffer[i*2]   = to_rtl_u8(re, factor, dither_re, &clipped);
-                        rtlbuffer[i*2+1] = to_rtl_u8(img, factor, dither_img, &clipped);
+                        bool clipped         = false;
+                        rtlbuffer[i * 2]     = to_rtl_u8(re, factor, dither_re, &clipped);
+                        rtlbuffer[i * 2 + 1] = to_rtl_u8(img, factor, dither_img, &clipped);
                         if (clipped)
                             clipped_samps++;
                     }
@@ -728,11 +716,9 @@ int main(int argc, char* argv[])
                 num_total_samps += vrt_packet.num_rx_samps;
 
                 if (start_rx and first_frame) {
-                    std::cout << boost::format(
-                                     "  First frame: %u samples, %u full secs, %.09f frac secs")
-                                     % vrt_packet.num_rx_samps
-                                     % vrt_packet.integer_seconds_timestamp
-                                     % ((double)vrt_packet.fractional_seconds_timestamp/1e12)
+                    std::cout << boost::format("  First frame: %u samples, %u full secs, %.09f frac secs") %
+                                     vrt_packet.num_rx_samps % vrt_packet.integer_seconds_timestamp %
+                                     ((double)vrt_packet.fractional_seconds_timestamp / 1e12)
                               << std::endl;
                     first_frame = false;
                 }
@@ -742,8 +728,8 @@ int main(int argc, char* argv[])
                 if (vrt_packet.data)
                     last_update_samps += vrt_packet.num_rx_samps;
                 const auto time_since_last_update = now - last_update;
-                if (vrt_packet.data and vrt_packet.num_rx_samps > 0
-                        and time_since_last_update > std::chrono::seconds(1)) {
+                if (vrt_packet.data and vrt_packet.num_rx_samps > 0 and
+                    time_since_last_update > std::chrono::seconds(1)) {
                     const double time_since_last_update_s =
                         std::chrono::duration<double>(time_since_last_update).count();
                     const double rate = double(last_update_samps) / time_since_last_update_s;
@@ -753,18 +739,16 @@ int main(int argc, char* argv[])
 
                     // The level of the 16 bit samples of the VRT stream, as
                     // the SDR tools report it.
-                    progress_samps.resize(2*(size_t)vrt_packet.num_rx_samps);
-                    memcpy(progress_samps.data(), &buffer[vrt_packet.offset],
-                        progress_samps.size()*sizeof(int16_t));
+                    progress_samps.resize(2 * (size_t)vrt_packet.num_rx_samps);
+                    memcpy(progress_samps.data(), &buffer[vrt_packet.offset], progress_samps.size() * sizeof(int16_t));
                     vrt_rx_print_progress(rate, channel, progress_samps.data(), vrt_packet.num_rx_samps);
-
                 }
             }
         }
 
         // Reached --nsamps or --duration: we are done, do not wait for another client.
-        if ((num_requested_samples != 0 and num_total_samps >= num_requested_samples)
-                or (total_time != 0.0 and std::chrono::steady_clock::now() > stop_time))
+        if ((num_requested_samples != 0 and num_total_samps >= num_requested_samples) or
+            (total_time != 0.0 and std::chrono::steady_clock::now() > stop_time))
             finished = true;
 
         // Close the connection, so that the client knows the stream has ended.
@@ -782,5 +766,4 @@ int main(int argc, char* argv[])
     fflush(stdout);
 
     return 0;
-
 }
